@@ -1,0 +1,105 @@
+/* Paleta del afiche de referencia: negro con un espectro luminoso */
+:root {
+  --fondo: #0b0b0d;
+  --tinta: #f2f2f0;
+  --tenue: #8d8d95;
+  --linea: rgba(255, 255, 255, 0.12);
+  --fuente: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: var(--fuente); -webkit-font-smoothing: antialiased; }
+
+/* ---------- Grafo ---------- */
+.heroe { position: relative; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
+#grafo { position: absolute; inset: 0; display: block; }
+#etiquetas { position: absolute; inset: 0; pointer-events: none; }
+.et {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  font-size: 11px; color: #b5b5bc;
+  text-shadow: 0 0 6px var(--fondo), 0 0 3px var(--fondo), 0 0 2px var(--fondo);
+  transition: opacity .25s;
+}
+.et.nucleo { font-size: 14px; color: var(--tinta); width: max-content; max-width: 190px; white-space: normal; line-height: 1.15; }
+.et.nucleo b { display: block; font-size: 10px; letter-spacing: .12em; font-weight: 700; }
+.et.fuerte { color: #fff; font-weight: 500; }
+.et.nucleo.corta span { display: none; }
+.et.oculta { opacity: 0; }
+.et.tenue { opacity: .25; }
+
+.cabecera { position: absolute; top: 22px; left: 24px; pointer-events: none; }
+.sobre { margin: 0; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--tenue); font-weight: 600; }
+.cabecera h1 { margin: 4px 0 0; font-weight: 500; font-size: 28px; letter-spacing: -0.02em; line-height: 1; }
+
+.cruces { position: absolute; left: 24px; bottom: 22px; font-size: 12px; color: var(--tenue); display: flex; gap: 6px; align-items: center; cursor: pointer; accent-color: #f39a1e; }
+.ayuda { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); margin: 0; font-size: 12px; color: var(--tenue); pointer-events: none; transition: opacity .6s; text-align: center; }
+.bajar { position: absolute; right: 24px; bottom: 20px; font-size: 13px; color: var(--tinta); text-decoration: none; }
+.bajar:hover { color: #f7c81c; }
+
+/* ---------- Grid de núcleos ---------- */
+.nucleos, .cierre { max-width: 1240px; margin: 0 auto; padding: 96px 24px; }
+.seccion-titulo { margin: 0 0 28px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--tenue); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 28px; }
+.caja {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 10px;
+  background: transparent; padding: 0 0 22px; color: var(--tinta);
+  transition: opacity .2s ease;
+}
+.caja > :not(canvas) { padding: 0 4px; }
+.grid:hover .caja:not(:hover) { opacity: .55; }
+.caja:focus-visible { outline: 1px solid var(--c); outline-offset: 6px; }
+.caja-nube { display: block; width: 100%; height: 220px; margin-bottom: 8px; }
+.caja-num { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: var(--c); }
+.caja-titulo { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.caja-texto { font-size: 14px; line-height: 1.5; color: #b9b9c0; }
+.caja-temas { list-style: none; margin: auto 0 0; padding-top: 12px !important; font-size: 12px; line-height: 1.7; color: var(--tenue); }
+
+/* ---------- Síntesis al final ---------- */
+.cierre { padding-top: 32px; padding-bottom: 120px; }
+.sintesis { margin: 0 0 20px; max-width: 900px; font-size: clamp(18px, 1.7vw, 23px); line-height: 1.6; color: #dcdcdf; }
+.sintesis [data-n] {
+  cursor: pointer; text-decoration: underline; text-decoration-color: var(--c);
+  text-decoration-thickness: 3px; text-underline-offset: 5px; text-decoration-skip-ink: none;
+  transition: background-color .2s, color .2s;
+}
+.sintesis [data-n]:hover, .sintesis [data-n]:focus-visible { background: color-mix(in srgb, var(--c) 22%, transparent); color: #fff; outline: none; }
+.nota { margin: 0; font-size: 13px; color: var(--tenue); }
+
+/* ---------- Panel ---------- */
+.panel {
+  position: fixed; top: 16px; right: 16px; bottom: 16px; width: min(420px, calc(100vw - 32px)); z-index: 10;
+  background: rgba(20, 20, 23, .96); border: 1px solid var(--linea);
+  padding: 0 26px 20px; overflow-y: auto; box-shadow: 0 24px 60px -30px rgba(0,0,0,.8);
+}
+.panel[hidden] { display: none; }
+.panel::before { content: ""; display: block; height: 8px; margin: 0 -26px 22px; background: var(--acento, #f39a1e); }
+.cerrar { all: unset; cursor: pointer; position: absolute; top: 18px; right: 16px; font-size: 24px; color: var(--tenue); }
+.cerrar:hover { color: var(--tinta); }
+.panel-tipo { margin: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+.panel h2 { margin: 8px 0 14px; font-weight: 500; font-size: 25px; line-height: 1.12; letter-spacing: -0.015em; }
+.panel-texto { margin: 0; font-size: 15px; line-height: 1.55; color: #d2d2d6; }
+.conex-titulo { margin: 24px 0 8px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); font-weight: 600; }
+.conex { all: unset; cursor: pointer; display: block; padding: 9px 0; border-top: 1px solid var(--linea); width: 100%; }
+.conex:hover .conex-nombre, .conex:focus-visible .conex-nombre { text-decoration: underline; }
+.conex-nombre { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 500; }
+.punto { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.conex-por { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--tenue); padding-left: 17px; }
+
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .cabecera { top: 16px; left: 16px; }
+  .cabecera h1 { font-size: 22px; }
+  .cruces { left: 16px; bottom: 16px; }
+  .ayuda { display: none; }
+  .bajar { right: 16px; bottom: 14px; }
+  .nucleos, .cierre { padding: 64px 16px; }
+  .cierre { padding-top: 16px; padding-bottom: 80px; }
+  .grid { grid-template-columns: 1fr; }
+  .caja-nube { height: 180px; }
+  .panel { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 62vh; padding: 0 16px 16px; }
+  .panel::before { margin: 0 -16px 18px; }
+  .panel h2 { font-size: 22px; }
+  .et.nucleo span { display: none; }
+}
