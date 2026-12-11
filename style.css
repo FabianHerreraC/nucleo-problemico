@@ -20,7 +20,8 @@ body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: va
   text-shadow: 0 0 6px var(--fondo), 0 0 3px var(--fondo), 0 0 2px var(--fondo);
   transition: opacity .25s;
 }
-.et.nucleo { font-size: 14px; color: var(--tinta); width: max-content; max-width: 190px; white-space: normal; line-height: 1.15; }
+.et.nucleo { font-size: 12px; font-weight: 600; color: var(--tinta); width: max-content; max-width: 140px; text-shadow: 0 0 6px #0b0b0d, 0 0 3px #0b0b0d; white-space: normal; line-height: 1.15; text-align: center; }
+.et.eje { z-index: 1000; text-shadow: 0 0 6px #0b0b0d, 0 0 3px #0b0b0d; font-size: 12px; font-weight: 700; letter-spacing: .2em; color: var(--tinta); }
 .et.nucleo b { display: block; font-size: 10px; letter-spacing: .12em; font-weight: 700; }
 .et.nucleo b i { font-style: normal; }
 .et.fuerte { color: #fff; font-weight: 500; }
@@ -50,7 +51,6 @@ body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: va
 .grid:hover .caja:not(:hover) { opacity: .55; }
 .caja:focus-visible { outline: 1px solid var(--c); outline-offset: 6px; }
 .caja-nube { display: block; width: 100%; height: 220px; margin-bottom: 8px; }
-.caja-grupo { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--tenue); margin-bottom: -4px; }
 .caja-num { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: var(--c); }
 .caja-titulo { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
 .caja-texto { font-size: 14px; line-height: 1.5; color: #b9b9c0; }
@@ -103,7 +103,22 @@ body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: va
   .panel { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 62vh; padding: 0 16px 16px; }
   .panel::before { margin: 0 -16px 18px; }
   .panel h2 { font-size: 22px; }
-  .et.nucleo span { display: none; }
+  .et.nucleo { font-size: 10px; max-width: 92px; }
   .et.nucleo b i { display: none; }
   .et.nucleo b { font-size: 13px; letter-spacing: 0; }
 }
+
+/* Pertenencia a los tres ejes */
+.pert { display: grid; gap: 5px; margin: 4px 0 6px; }
+.pert-fila { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 10px; font-size: 11px; color: var(--tenue); letter-spacing: .04em; }
+.pert-barra { height: 3px; background: #26262b; position: relative; }
+.pert-barra span { position: absolute; inset: 0 auto 0 0; background: var(--acento, var(--c, var(--tinta))); }
+.caja .pert { max-width: 280px; }
+
+/* El problema, en tres escalas */
+.problema { margin: 40px 0 44px; padding: 32px 0 8px; border-top: 1px solid #26262b; border-bottom: 1px solid #26262b; }
+.escala-et { margin: 0 0 12px; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--tinta); }
+.escala-et span { margin-left: 10px; font-weight: 400; letter-spacing: .06em; text-transform: none; color: var(--tenue); font-size: 12px; }
+.escalas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 28px; }
+.escala .sintesis { font-size: clamp(15px, 1.15vw, 17px); line-height: 1.6; }
+@media (max-width: 1000px) { .escalas { grid-template-columns: 1fr; gap: 20px; } }

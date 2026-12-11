@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Núcleo problémico</title>
-<meta name="description" content="Mapa de las crisis que la inteligencia artificial abre para la universidad: nueve dimensiones —bio, psicosocial y cultural— en anillo y sus temas conectados en el interior.">
-<link rel="stylesheet" href="style.css?v=12">
+<meta name="description" content="Mapa de las crisis que la inteligencia artificial abre para la universidad: cinco dimensiones y treinta y tres variables ubicadas en un espacio de tres ejes —bio, psicosocial y cultural— según su pertenencia.">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 
 <section id="heroe" class="heroe" aria-label="Grafo">
-  <canvas id="grafo" aria-label="Vista superior: nueve dimensiones en anillo y sus subtemas hacia el centro"></canvas>
+  <canvas id="grafo" aria-label="Espacio 3D con ejes bio, psicosocial y cultural donde se ubican las cinco dimensiones y sus 33 variables"></canvas>
   <div id="etiquetas" aria-hidden="true"></div>
 
   <header class="cabecera">
@@ -19,19 +19,37 @@
   </header>
 
   <label class="cruces"><input type="checkbox" id="ver-cruces" checked> Mostrar cruces entre temas</label>
-  <p class="ayuda" id="ayuda">Toca una dimensión o un subtema para leerla</p>
-  <a class="bajar" href="#nucleos">Las nueve dimensiones <span aria-hidden="true">↓</span></a>
+  <p class="ayuda" id="ayuda">Arrastra para girar · toca una dimensión o una variable para leerla</p>
+  <a class="bajar" href="#nucleos">Las cinco dimensiones <span aria-hidden="true">↓</span></a>
 </section>
 
 <section id="nucleos" class="nucleos" aria-labelledby="t-nucleos">
-  <h2 id="t-nucleos" class="seccion-titulo">Las nueve dimensiones</h2>
+  <h2 id="t-nucleos" class="seccion-titulo">Las cinco dimensiones</h2>
   <div id="grid" class="grid"></div>
 </section>
 
 <section class="cierre" aria-labelledby="t-sintesis">
   <h2 id="t-sintesis" class="seccion-titulo">Síntesis</h2>
-  <p class="sintesis">La inteligencia artificial abre un escenario de crisis que la universidad debe asumir como su contexto general. <span data-n="1">Su expansión agota recursos finitos y energía, acelera el desequilibrio climático</span> y <span data-n="2">pone a actuar sobre cuerpos y territorios a máquinas cada vez más autónomas, sin que esté claro quién responde por sus actos</span>. En el plano humano, <span data-n="3">las personas ceden la decisión a la máquina</span> y <span data-n="4">con ella pierden habilidades que, en las nuevas generaciones, a veces ni siquiera llegan a formarse</span>, mientras <span data-n="5">un modelo educativo todavía basado en datos agrava ese deterioro en lugar de corregirlo</span>. Al mismo tiempo, <span data-n="6">los oficios y los modelos de negocio envejecen más rápido de lo que las instituciones logran adaptarse</span>, <span data-n="7">la creación y la comunicación se desprenden del contexto que les daba sentido</span>, y <span data-n="8">el acceso, los datos y el poder de gobernarlos se concentran en pocas manos</span>. En el horizonte aparece una crisis más radical: <span data-n="9">el nacimiento de campos de conocimiento que solo las máquinas pueden entender y desarrollar, donde el humano pierde incluso la capacidad de saber que existen</span>. Estas crisis se encadenan alrededor de la pérdida de la decisión humana, y sobre todas pesa una pregunta ética que ninguna técnica resuelve: qué vale la pena preservar, quién decide y quién carga con las consecuencias.</p>
-  <p class="nota">Cada frase subrayada corresponde a una dimensión: tócala para verla en el grafo.</p>
+  <p class="sintesis">La Universidad El Bosque asume una posición comprometida con el desarrollo responsable de propuestas académicas asociadas a la Inteligencia Artificial (IA), orientadas por una cultura de la vida, su calidad y su sentido, desde la perspectiva de la Bioética y el enfoque Biopsicosocial y Cultural. En este marco, los programas académicos que integran este campo comparten un núcleo problémico centrado en las tensiones y desafíos derivados del acelerado desarrollo e incorporación de la IA en los distintos ámbitos de la actividad humana, así como en sus implicaciones <span data-n="1">epistémicas</span>, <span data-n="2">antropológicas</span>, <span data-n="3">sociotécnicas</span>, <span data-n="4">de gobernanza</span> y <span data-n="5">el uso de materiales</span>.</p>
+  <div class="problema">
+    <p class="escala-et">El problema</p>
+    <p class="sintesis">La inteligencia artificial avanza más rápido que la capacidad humana e institucional de comprenderla, situarla y gobernarla. Produce <span data-n="1">conocimiento que no siempre puede validarse</span>, <span data-n="2">desplaza decisiones, vínculos y autoría</span>, <span data-n="3">se implanta sin atender a los contextos</span>, <span data-n="4">concentra el control de datos e infraestructura</span> y <span data-n="5">consume recursos finitos</span>. Esa brecha es el problema, y se expresa en tres escalas.</p>
+    <div class="escalas">
+      <div class="escala">
+        <p class="escala-et">Macro <span>internacional y mundial</span></p>
+        <p class="sintesis">Unas pocas empresas y potencias <span data-n="4">concentran la capacidad de cómputo, los datos y los modelos</span>, mientras los marcos internacionales para gobernarlos apenas se construyen. <span data-n="5">La infraestructura global presiona la energía, los minerales y el clima del planeta</span>, <span data-n="1">la desinformación circula sin fronteras</span> y <span data-n="3">la cultura tiende a homogeneizarse</span>. La pregunta es quién gobierna la IA en el mundo y a qué costo para la vida.</p>
+      </div>
+      <div class="escala">
+        <p class="escala-et">Meso <span>el país</span></p>
+        <p class="sintesis">Colombia <span data-n="4">depende de tecnologías y proveedores extranjeros para procesar sus datos y su conocimiento</span>, con capacidades de regulación y protección de derechos todavía débiles. <span data-n="3">Las brechas de acceso entre regiones, la transformación del empleo y las soluciones que ignoran territorios y culturas</span> amenazan con ahondar la desigualdad, y <span data-n="5">el país participa de la extracción de minerales y energía que la IA demanda</span>. La pregunta es cómo apropiarse de la IA con soberanía y equidad.</p>
+      </div>
+      <div class="escala">
+        <p class="escala-et">Micro <span>institucional: la universidad</span></p>
+        <p class="sintesis">La universidad <span data-n="4">confía su conocimiento institucional a plataformas que no controla</span> y mantiene programas y evaluaciones pensados para <span data-n="1">transmitir información, no para formar criterio</span>. En sus aulas <span data-n="1">el juicio se delega y hay habilidades que no llegan a formarse</span>, y en su investigación y creación <span data-n="2">se vuelven difusas la autoría, la responsabilidad y la relación entre personas y máquinas</span>. La pregunta es qué debe proteger, transformar o incorporar la universidad desde su enfoque biopsicosocial y cultural.</p>
+      </div>
+    </div>
+  </div>
+  <p class="nota">Cada palabra subrayada corresponde a una de las cinco dimensiones: tócala para verla en el grafo. Dimensiones: documento «Núcleo problémico para el trabajo con IA en la Universidad El Bosque». Variables (01–33), definiciones y ejemplos: los núcleos problémicos de la cartografía de la Maestría en IA para el Conocimiento y la Creación (MIACC).</p>
 </section>
 
 <aside id="panel" class="panel" aria-live="polite" hidden>
@@ -42,7 +60,7 @@
   <div id="p-conex"></div>
 </aside>
 
-<script src="data.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="data.js?v=25"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
