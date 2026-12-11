@@ -5,13 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Núcleo problémico</title>
 <meta name="description" content="Mapa de las crisis que la inteligencia artificial abre para la universidad: cinco dimensiones y treinta y tres variables ubicadas en un espacio de tres ejes —bio, psicosocial y cultural— según su pertenencia.">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 
 <section id="heroe" class="heroe" aria-label="Grafo">
   <canvas id="grafo" aria-label="Espacio 3D con ejes bio, psicosocial y cultural donde se ubican las cinco dimensiones y sus 33 variables"></canvas>
   <div id="etiquetas" aria-hidden="true"></div>
+
+  <img id="grafo-img" alt="Espacio 3D de las cinco dimensiones y sus variables">
+  <button class="pdf" id="pdf" type="button">Descargar PDF</button>
 
   <header class="cabecera">
     <p class="sobre">Núcleo problémico</p>
@@ -52,6 +55,8 @@
   <p class="nota">Cada palabra subrayada corresponde a una de las cinco dimensiones: tócala para verla en el grafo. Dimensiones: documento «Núcleo problémico para el trabajo con IA en la Universidad El Bosque». Variables (01–33), definiciones y ejemplos: los núcleos problémicos de la cartografía de la Maestría en IA para el Conocimiento y la Creación (MIACC).</p>
 </section>
 
+<section id="anexo" class="anexo solo-impresion" aria-hidden="true"></section>
+
 <aside id="panel" class="panel" aria-live="polite" hidden>
   <button class="cerrar" id="cerrar" aria-label="Cerrar">×</button>
   <p class="panel-tipo" id="p-tipo"></p>
@@ -60,7 +65,7 @@
   <div id="p-conex"></div>
 </aside>
 
-<script src="data.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="data.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

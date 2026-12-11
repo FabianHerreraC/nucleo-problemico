@@ -462,6 +462,79 @@
     s.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); irA("d" + n); } });
   });
 
+  // ---------- PDF: el navegador imprime la página con una hoja de estilos propia ----------
+  // Anexo solo para impresión: cada dimensión con todas sus variables y las relaciones.
+  const pct = (m) => NP_EJES.map((e, i) => `${e} ${Math.round(m[i] * 100)}%`).join(" · ");
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  function armarAnexo() {
+    const anexo = document.getElementById("anexo");
+    let h = `<h2 class="seccion-titulo">Anexo · Variables por dimensión</h2>`;
+    nodos.filter((d) => d.tipo === "nucleo").forEach((d) => {
+      h += `<div class="anexo-dim" style="--c:${COLORES[d.n]}"><h3><span>${d.n}</span> ${esc(d.titulo)}</h3>
+        <p class="anexo-pert">${pct(d.m)}</p><p class="anexo-texto">${esc(d.texto)}</p>`;
+      (temasDe[d.n] || []).forEach((t) => {
+        h += `<div class="anexo-var"><h4>${t.num} · ${esc(t.titulo)}</h4><p>${esc(t.texto)}</p><p class="anexo-pert">${pct(t.m)}</p></div>`;
+      });
+      h += `</div>`;
+    });
+    h += `<div class="anexo-rel"><h3>Relaciones entre dimensiones y variables</h3><ul>`;
+    links.filter((l) => l.tipo === "cruce").forEach((l) => {
+      const a = porId[l.source], b = porId[l.target];
+      const nom = (o) => (o.tipo === "nucleo" ? "Dimensión " + o.n : o.num) + " " + esc(o.titulo);
+      h += `<li><b>${nom(a)} ↔ ${nom(b)}.</b> ${esc(l.por)}</li>`;
+    });
+    h += `</ul></div>`;
+    anexo.innerHTML = h;
+  }
+  armarAnexo();
+
+  // Foto del grafo con sus nombres dibujados encima, para que el PDF no dependa del canvas vivo
+  function fotoGrafo() {
+    if (seleccion) seleccionar(null);
+    hover = null;
+    vista = { ...meta };
+    dibujar();
+    const c = document.createElement("canvas");
+    c.width = canvas.width; c.height = canvas.height;
+    const g = c.getContext("2d");
+    g.drawImage(canvas, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.textAlign = "center"; g.textBaseline = "top";
+    g.shadowColor = FONDO; g.shadowBlur = 6;
+    const envolver = (texto, ancho) => {
+      const palabras = texto.split(" "), lineas = [];
+      let l = "";
+      for (const w of palabras) { const p = l ? l + " " + w : w; if (g.measureText(p).width > ancho && l) { lineas.push(l); l = w; } else l = p; }
+      lineas.push(l);
+      return lineas;
+    };
+    g.font = `600 ${movil() ? 10 : 12}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    g.fillStyle = "#f2f2f0";
+    nodos.filter((d) => d.tipo === "nucleo").forEach((d) => {
+      const [x, y] = proyectar(d.m, cam, vista);
+      envolver(d.titulo, movil() ? 92 : 140).forEach((ln, i) => g.fillText(ln, x, y + radioToque(d) * 0.9 + i * 14));
+    });
+    g.font = `700 12px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    g.textBaseline = "middle";
+    NP_EJES.forEach((nombre, i) => {
+      const p = [0, 0, 0]; p[i] = 1.2;
+      let [x, y] = proyectar(p, cam, vista);
+      const t = nombre.toUpperCase().split("").join(String.fromCharCode(8202));
+      const m = g.measureText(t).width / 2 + 10;
+      x = Math.max(m, Math.min(W - m, x));
+      g.fillStyle = NP_EJES_COLOR[i];
+      g.fillText(t, x, y);
+    });
+    document.getElementById("grafo-img").src = c.toDataURL("image/png");
+  }
+  addEventListener("beforeprint", fotoGrafo);
+  document.getElementById("pdf").addEventListener("click", () => {
+    fotoGrafo();
+    pintarNubes();
+    // un cuadro para que la imagen se asiente antes de abrir el diálogo
+    requestAnimationFrame(() => setTimeout(() => window.print(), 60));
+  });
+
   const ayuda = document.getElementById("ayuda");
   setTimeout(() => (ayuda.style.opacity = 0), 9000);
 
