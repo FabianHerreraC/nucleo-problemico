@@ -201,7 +201,7 @@
     const abajo = movil() && panelAbierto ? H * 0.62 : 70;
     const aw = W - izq - der, ah = H - arriba - abajo;
     // espacio para los nombres de los núcleos: anchos a los lados, bajos arriba y abajo
-    const mx = movil() ? 70 : panelAbierto ? 130 : 205, my = movil() ? 40 : 60;
+    const mx = movil() ? 26 : panelAbierto ? 130 : 205, my = movil() ? 30 : 60;
     meta = { cx: izq + aw / 2, cy: arriba + ah / 2, R: Math.max(60, Math.min(aw / 2 - mx, ah / 2 - my) / R_ARCO) };
   }
 
@@ -365,7 +365,7 @@
   const etiquetas = nodos.map((d) => {
     const e = document.createElement("div");
     e.className = "et " + d.tipo;
-    if (d.tipo === "nucleo") e.innerHTML = `<b>DIMENSIÓN ${d.n}</b><span>${d.titulo}</span>`;
+    if (d.tipo === "nucleo") e.innerHTML = `<b><i>DIMENSIÓN </i>${d.n}</b><span>${d.titulo}</span>`;
     else e.textContent = d.titulo;
     capa.appendChild(e);
     return { d, e };

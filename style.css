@@ -22,6 +22,7 @@ body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: va
 }
 .et.nucleo { font-size: 14px; color: var(--tinta); width: max-content; max-width: 190px; white-space: normal; line-height: 1.15; }
 .et.nucleo b { display: block; font-size: 10px; letter-spacing: .12em; font-weight: 700; }
+.et.nucleo b i { font-style: normal; }
 .et.fuerte { color: #fff; font-weight: 500; }
 .et.nucleo.corta span { display: none; }
 .et.oculta { opacity: 0; }
@@ -103,4 +104,6 @@ body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: va
   .panel::before { margin: 0 -16px 18px; }
   .panel h2 { font-size: 22px; }
   .et.nucleo span { display: none; }
+  .et.nucleo b i { display: none; }
+  .et.nucleo b { font-size: 13px; letter-spacing: 0; }
 }
