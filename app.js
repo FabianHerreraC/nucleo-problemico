@@ -30,6 +30,10 @@
   // Fondo negro: diluir es apagar el color hacia un gris oscuro (f = 0 pleno, f = 1 apagado)
   const FONDO = "#0b0b0d";
   const APAGADO = [52, 52, 58];
+  // Grupos de dimensiones (bio, psicosocial, cultural): un arco en el anillo por grupo
+  const GRUPOS = {};
+  NP_GRUPOS.forEach((g) => g.n.forEach((n) => (GRUPOS[n] = g)));
+  const R_ARCO = 1.14; // radio relativo de los arcos, por fuera de las dimensiones
   const BLANCO = "#f4f4f2"; // los puntos son blancos; el color vive solo en las conexiones
   const diluir = (hex, f) => rgb(hex).map((c, i) => Math.round(c + (APAGADO[i] - c) * f));
 
@@ -198,7 +202,7 @@
     const aw = W - izq - der, ah = H - arriba - abajo;
     // espacio para los nombres de los núcleos: anchos a los lados, bajos arriba y abajo
     const mx = movil() ? 70 : panelAbierto ? 130 : 205, my = movil() ? 40 : 60;
-    meta = { cx: izq + aw / 2, cy: arriba + ah / 2, R: Math.max(60, Math.min(aw / 2 - mx, ah / 2 - my)) };
+    meta = { cx: izq + aw / 2, cy: arriba + ah / 2, R: Math.max(60, Math.min(aw / 2 - mx, ah / 2 - my) / R_ARCO) };
   }
 
   const px = (ux, uy) => [vista.cx + ux * vista.R, vista.cy + uy * vista.R];
@@ -272,6 +276,8 @@
       }
     }
 
+    dibujarGrupos();
+
     // Anillo de selección / hover
     for (const id of [hover, seleccion && seleccion.id]) {
       if (!id) continue;
@@ -288,6 +294,49 @@
     }
     ctx.globalAlpha = 1;
     pintarEtiquetas();
+  }
+
+  // Arcos punteados que abrazan cada grupo de dimensiones, con su nombre sobre la línea
+  function dibujarGrupos() {
+    const r = vista.R * R_ARCO;
+    const pad = PASO * 0.34;
+    const tam = movil() ? 10 : 12;
+    ctx.font = `700 ${tam}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "2px";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const g of NP_GRUPOS) {
+      const vivo = !seleccion || g.n.includes(seleccion.n);
+      const a0 = angN(g.n[0]) - pad, a1 = angN(g.n[g.n.length - 1]) + pad;
+      // el nombre va entre dos dimensiones, nunca justo encima de una (donde está su etiqueta)
+      const am = (a0 + a1) / 2 + (g.n.length % 2 ? PASO / 2 : 0);
+      const texto = g.nombre.toUpperCase();
+      const medio = (ctx.measureText(texto).width / 2 + 8) / r; // hueco del texto, en radianes
+      ctx.fillStyle = BLANCO;
+      ctx.globalAlpha = vivo ? 0.7 : 0.18;
+      // la línea: puntos a lo largo del arco, con un hueco para el nombre
+      const paso = 3 / r;
+      for (let a = a0; a <= a1; a += paso) {
+        if (Math.abs(a - am) < medio) continue;
+        ctx.fillRect(vista.cx + r * Math.cos(a) - 0.8, vista.cy + r * Math.sin(a) - 0.8, 1.6, 1.6);
+      }
+      // remates hacia dentro en los extremos
+      for (const a of [a0, a1]) {
+        for (let k = 0; k < 4; k++) {
+          const rr = r - k * 3;
+          ctx.fillRect(vista.cx + rr * Math.cos(a) - 0.8, vista.cy + rr * Math.sin(a) - 0.8, 1.6, 1.6);
+        }
+      }
+      // el nombre, siguiendo la curva y siempre derecho
+      ctx.save();
+      ctx.translate(vista.cx + r * Math.cos(am), vista.cy + r * Math.sin(am));
+      ctx.rotate(Math.sin(am) > 0 ? am - Math.PI / 2 : am + Math.PI / 2);
+      ctx.globalAlpha = vivo ? 0.95 : 0.25;
+      ctx.fillText(texto, 0, 0);
+      ctx.restore();
+    }
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    ctx.globalAlpha = 1;
   }
 
   const radioToque = (d) => (d.tipo === "nucleo" ? Math.max(14, vista.R * 0.075) : Math.max(10, vista.R * 0.05));
@@ -316,7 +365,7 @@
   const etiquetas = nodos.map((d) => {
     const e = document.createElement("div");
     e.className = "et " + d.tipo;
-    if (d.tipo === "nucleo") e.innerHTML = `<b>NÚCLEO ${d.n}</b><span>${d.titulo}</span>`;
+    if (d.tipo === "nucleo") e.innerHTML = `<b>DIMENSIÓN ${d.n}</b><span>${d.titulo}</span>`;
     else e.textContent = d.titulo;
     capa.appendChild(e);
     return { d, e };
@@ -326,7 +375,7 @@
     for (const { d, e } of etiquetas) {
       if (d.tipo === "nucleo") {
         const c = Math.cos(d.a), s = Math.sin(d.a);
-        const off = radioToque(d) + 10;
+        const off = vista.R * (R_ARCO - 1) + 12;
         const x = vista.cx + d.ux * vista.R + c * off;
         const y = vista.cy + d.uy * vista.R + s * off;
         const tx = c > 0.35 ? "0%" : c < -0.35 ? "-100%" : "-50%";
@@ -406,7 +455,7 @@
     lista.forEach((v) => pConex.appendChild(boton(v)));
   }
   function llenarPanel(d) {
-    pTipo.textContent = d.tipo === "nucleo" ? "Núcleo " + d.n : "Núcleo " + d.n + " · tema";
+    pTipo.textContent = d.tipo === "nucleo" ? "Dimensión " + d.n + " · " + GRUPOS[d.n].nombre : "Dimensión " + d.n + " · tema";
     pTipo.style.color = COLORES[d.n];
     panel.style.setProperty("--acento", COLORES[d.n]);
     pTitulo.textContent = d.titulo;
@@ -505,6 +554,7 @@
     const breve = d.texto.split(/(?<=\.)\s/)[0];
     const temas = (temasDe[d.n] || []).map((t) => `<li>${t.titulo}</li>`).join("");
     b.innerHTML = `<canvas class="caja-nube" aria-hidden="true"></canvas>
+      <span class="caja-grupo">${GRUPOS[d.n].nombre}</span>
       <span class="caja-num">${d.n}</span>
       <span class="caja-titulo">${d.titulo}</span>
       <span class="caja-texto">${breve}</span>
@@ -522,7 +572,7 @@
   document.querySelectorAll(".sintesis [data-n]").forEach((s) => {
     const n = +s.dataset.n;
     s.style.setProperty("--c", COLORES[n]);
-    s.title = "Núcleo " + n + " · " + porId["n" + n].titulo;
+    s.title = "Dimensión " + n + " · " + porId["n" + n].titulo;
     s.tabIndex = 0;
     s.setAttribute("role", "button");
     s.addEventListener("click", () => irA("n" + n));

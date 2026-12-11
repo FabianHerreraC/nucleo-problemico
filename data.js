@@ -15,6 +15,13 @@ window.NP_NUCLEOS = [
   { n: 9, color: "#c9c9cc" },
 ];
 
+// Tres grupos de dimensiones, contiguos en el anillo
+window.NP_GRUPOS = [
+  { id: "bio", nombre: "Bio", n: [1, 2] },
+  { id: "psicosocial", nombre: "Psicosocial", n: [3, 4, 5] },
+  { id: "cultural", nombre: "Cultural", n: [6, 7, 8, 9] },
+];
+
 window.NP_NODES = [
   // 1
   { id: "n1", tipo: "nucleo", n: 1, titulo: "El costo material de la IA",
@@ -58,11 +65,11 @@ window.NP_NODES = [
 
   // 5
   { id: "n5", tipo: "nucleo", n: 5, titulo: "La crisis del modelo educativo",
-    texto: "Buena parte de la educación sigue organizada alrededor de la transmisión y la reproducción de información, justo lo que la IA hace con mayor velocidad. Una educación basada en datos forma personas que acumulan respuestas; una educación centrada en la decisión forma personas capaces de juzgar, elegir, responder por lo que eligen y crear sentido. Este núcleo conecta los dos anteriores: si la IA desplaza la decisión humana y debilita habilidades, la universidad debe rediseñar sus métodos, su evaluación y su currículo para que la decisión sea el centro de la formación." },
+    texto: "Buena parte de la educación sigue organizada alrededor de la transmisión y la reproducción de información, justo lo que la IA hace con mayor velocidad. Una educación basada en datos forma personas que acumulan respuestas; una educación centrada en la decisión forma personas capaces de juzgar, elegir, responder por lo que eligen y crear sentido. Esta dimensión conecta las dos anteriores: si la IA desplaza la decisión humana y debilita habilidades, la universidad debe rediseñar sus métodos, su evaluación y su currículo para que la decisión sea el centro de la formación." },
   { id: "evaluacion", tipo: "tema", n: 5, titulo: "Evaluación en tiempos de IA",
     texto: "Cuando una máquina puede producir el ensayo, el código o el informe, el entregable deja de probar que hubo aprendizaje. La evaluación debe desplazarse hacia el proceso, la argumentación oral, las decisiones tomadas en el camino y la capacidad de defenderlas. Este cambio afecta reglamentos, rúbricas y la cultura académica completa." },
   { id: "pedagogias", tipo: "tema", n: 5, titulo: "Pedagogías de la decisión",
-    texto: "Hay métodos que obligan al estudiante a elegir entre alternativas, argumentar su elección y asumir sus consecuencias: el aprendizaje basado en problemas, los proyectos con clientes reales, los juegos de rol y los estudios de caso. Estas pedagogías ponen la decisión en el centro y usan la IA como insumo. Su adopción sistemática es una respuesta directa a los núcleos 3 y 4." },
+    texto: "Hay métodos que obligan al estudiante a elegir entre alternativas, argumentar su elección y asumir sus consecuencias: el aprendizaje basado en problemas, los proyectos con clientes reales, los juegos de rol y los estudios de caso. Estas pedagogías ponen la decisión en el centro y usan la IA como insumo. Su adopción sistemática es una respuesta directa a las dimensiones 3 y 4." },
   { id: "profesor", tipo: "tema", n: 5, titulo: "Rol del profesor",
     texto: "Si la información está disponible al instante, el valor del profesor se traslada al diseño de experiencias de aprendizaje y al acompañamiento de las decisiones del estudiante. Esto exige formación docente, tiempo y nuevas formas de reconocer ese trabajo. La universidad debe preparar a su cuerpo profesoral para ese cambio de rol." },
 
@@ -132,7 +139,7 @@ window.NP_LINKS = (function () {
   for (let i = 1; i <= 9; i++) L.push({ source: "n" + i, target: "n" + ((i % 9) + 1), tipo: "anillo" });
 
   // Relaciones explícitas del documento
-  cruce("n5", "n3", "El núcleo 5 conecta los dos anteriores: si la IA desplaza la decisión, la formación debe ponerla en el centro.");
+  cruce("n5", "n3", "La dimensión 5 conecta las dos anteriores: si la IA desplaza la decisión, la formación debe ponerla en el centro.");
   cruce("n5", "n4", "Si la IA debilita habilidades, la universidad debe rediseñar métodos, evaluación y currículo.");
   cruce("pedagogias", "n3", "Las pedagogías de la decisión son una respuesta directa al desplazamiento de la decisión.");
   cruce("pedagogias", "n4", "Las pedagogías de la decisión protegen y ejercitan las capacidades que la delegación erosiona.");

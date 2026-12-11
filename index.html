@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Núcleo problémico</title>
-<meta name="description" content="Mapa de las crisis que la inteligencia artificial abre para la universidad: nueve núcleos en anillo y sus temas conectados en el interior.">
-<link rel="stylesheet" href="style.css?v=9">
+<meta name="description" content="Mapa de las crisis que la inteligencia artificial abre para la universidad: nueve dimensiones —bio, psicosocial y cultural— en anillo y sus temas conectados en el interior.">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
 <section id="heroe" class="heroe" aria-label="Grafo">
-  <canvas id="grafo" aria-label="Vista superior: nueve núcleos en anillo y sus subtemas hacia el centro"></canvas>
+  <canvas id="grafo" aria-label="Vista superior: nueve dimensiones en anillo y sus subtemas hacia el centro"></canvas>
   <div id="etiquetas" aria-hidden="true"></div>
 
   <header class="cabecera">
@@ -19,19 +19,19 @@
   </header>
 
   <label class="cruces"><input type="checkbox" id="ver-cruces" checked> Mostrar cruces entre temas</label>
-  <p class="ayuda" id="ayuda">Toca un núcleo o un subtema para leerlo</p>
-  <a class="bajar" href="#nucleos">Los nueve núcleos <span aria-hidden="true">↓</span></a>
+  <p class="ayuda" id="ayuda">Toca una dimensión o un subtema para leerla</p>
+  <a class="bajar" href="#nucleos">Las nueve dimensiones <span aria-hidden="true">↓</span></a>
 </section>
 
 <section id="nucleos" class="nucleos" aria-labelledby="t-nucleos">
-  <h2 id="t-nucleos" class="seccion-titulo">Los nueve núcleos</h2>
+  <h2 id="t-nucleos" class="seccion-titulo">Las nueve dimensiones</h2>
   <div id="grid" class="grid"></div>
 </section>
 
 <section class="cierre" aria-labelledby="t-sintesis">
   <h2 id="t-sintesis" class="seccion-titulo">Síntesis</h2>
   <p class="sintesis">La inteligencia artificial abre un escenario de crisis que la universidad debe asumir como su contexto general. <span data-n="1">Su expansión agota recursos finitos y energía, acelera el desequilibrio climático</span> y <span data-n="2">pone a actuar sobre cuerpos y territorios a máquinas cada vez más autónomas, sin que esté claro quién responde por sus actos</span>. En el plano humano, <span data-n="3">las personas ceden la decisión a la máquina</span> y <span data-n="4">con ella pierden habilidades que, en las nuevas generaciones, a veces ni siquiera llegan a formarse</span>, mientras <span data-n="5">un modelo educativo todavía basado en datos agrava ese deterioro en lugar de corregirlo</span>. Al mismo tiempo, <span data-n="6">los oficios y los modelos de negocio envejecen más rápido de lo que las instituciones logran adaptarse</span>, <span data-n="7">la creación y la comunicación se desprenden del contexto que les daba sentido</span>, y <span data-n="8">el acceso, los datos y el poder de gobernarlos se concentran en pocas manos</span>. En el horizonte aparece una crisis más radical: <span data-n="9">el nacimiento de campos de conocimiento que solo las máquinas pueden entender y desarrollar, donde el humano pierde incluso la capacidad de saber que existen</span>. Estas crisis se encadenan alrededor de la pérdida de la decisión humana, y sobre todas pesa una pregunta ética que ninguna técnica resuelve: qué vale la pena preservar, quién decide y quién carga con las consecuencias.</p>
-  <p class="nota">Cada frase subrayada corresponde a un núcleo: tócala para verlo en el grafo.</p>
+  <p class="nota">Cada frase subrayada corresponde a una dimensión: tócala para verla en el grafo.</p>
 </section>
 
 <aside id="panel" class="panel" aria-live="polite" hidden>
@@ -42,7 +42,7 @@
   <div id="p-conex"></div>
 </aside>
 
-<script src="data.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="data.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
