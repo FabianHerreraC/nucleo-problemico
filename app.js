@@ -235,7 +235,17 @@
     vecinos[l.id] = Object.entries(l.orienta).map(([id, por]) => ({ id, link: { tipo: "orienta", por } }));
     vecinos[l.id].forEach((v) => vecinos[v.id].push({ id: l.id, link: { tipo: "lineamiento", por: v.link.por } }));
   });
-  let flujo = null, tFlujo = 0;
+  // las facultades, sus cruces con cada dimensión y las ofertas solo son nodos en la sexta gráfica
+  const UNIS = window.NP_FACULTADES || [], OFERTAS = window.NP_OFERTAS || [];
+  const propia = (c) => c[2] !== "competencia";
+  UNIS.forEach((u) => {
+    porId[u.id] = Object.assign(u, { tipo: "unidad" }); vecinos[u.id] = [];
+    [1, 2, 3, 4, 5].forEach((n) => { if (u.c.some((c) => c[0] === n)) { const id = u.id + "-" + n; porId[id] = { id, tipo: "celda", u, n }; vecinos[id] = []; } });
+  });
+  OFERTAS.forEach((o) => { porId[o.id] = Object.assign(o, { tipo: "oferta" }); vecinos[o.id] = []; });
+  const SOLO_EN = { lineamiento: "lineamientos", unidad: "facultades", celda: "facultades", oferta: "facultades" };
+  let flujo = null, matriz = null, tFlujo = 0;
+  const enSVG = () => (modo === "lineamientos" ? flujo : modo === "facultades" ? matriz : null);
   let seleccion = null, resaltados = new Set(), verCruces = true, hover = null, panelAbierto = false;
 
   const canvas = document.getElementById("grafo");
@@ -261,7 +271,7 @@
     const ah2 = H - (movil() ? 150 : 44) - (movil() && panelAbierto ? H * 0.62 : 44);
     const total = movil() ? Math.min(W - 24, ah2) / 2 : Math.min(aw, ah2) / 2;
     metaR = { cx: izq + aw / 2, cy: (movil() ? 150 : 44) + ah2 / 2, T: total, R: Math.max(52, total - (movil() ? 24 : Math.min(150, total * 0.36))) };
-    if (flujo && modo === "lineamientos") flujo.encuadrar(W, H, panelAbierto);
+    if (enSVG()) enSVG().encuadrar(W, H, panelAbierto);
   }
 
   // ---------- Dibujo ----------
@@ -451,6 +461,7 @@
     for (const id of [hover, seleccion && seleccion.id]) {
       if (!id) continue;
       const d = porId[id];
+      if (SOLO_EN[d.tipo]) continue; // lineamientos, facultades y ofertas no existen en el canvas
       const [x, y] = posNodo(d);
       ctx.globalAlpha = 0.9;
       ctx.strokeStyle = TEMA.tinta;
@@ -603,8 +614,8 @@
   // ---------- Bucle: giro lento, encuadre suave ----------
   let arrastrando = false, ultimoToque = 0;
   function bucle() {
-    if (modo === "lineamientos") { // la cuarta gráfica es SVG: el canvas descansa debajo
-      flujo.marcar(hover || (seleccion ? seleccion.id : null));
+    if (enSVG()) { // estas gráficas son SVG: el canvas descansa debajo
+      enSVG().marcar(hover || (seleccion ? seleccion.id : null));
       if (performance.now() - tFlujo > 700) { requestAnimationFrame(bucle); return; }
       dibujar(); requestAnimationFrame(bucle); return;
     }
@@ -632,7 +643,7 @@
 
   // ---------- Interacción: arrastrar para girar, tocar para leer ----------
   function nodoEn(x, y) {
-    if (modo === "lineamientos") return null;
+    if (enSVG()) return null;
     let mejor = null, mejorZ = -Infinity;
     for (const d of km > 0.5 ? [CENTRO, ...nodos] : nodos) {
       if (km > 0.5 && d.tipo === "tema" && !(seleccion && seleccion.n === d.n)) continue;
@@ -653,7 +664,7 @@
     canvas.setPointerCapture(ev.pointerId);
   });
   canvas.addEventListener("pointermove", (ev) => {
-    if (modo === "lineamientos") return;
+    if (enSVG()) return;
     if (inicio) {
       const dx = ev.clientX - inicio.x, dy = ev.clientY - inicio.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) { inicio.movio = true; arrastrando = true; }
@@ -687,14 +698,20 @@
   // ---------- Cubo 3D o mapa radial 2D (solo en la versión clara) ----------
   let pedido = "cubo";
   const ayudaCubo = document.getElementById("ayuda").textContent;
-  const AYUDAS = { cubo: ayudaCubo, radial: "Toca una dimensión o una variable para leerla", esfera: "Arrastra para girar · toca una dimensión o una variable para traerla al frente", molecula: "Arrastra para girar · toca el núcleo o un átomo para leerlo", lineamientos: "Toca un lineamiento, una variable o una dimensión para seguir sus hilos" };
+  const bajar = document.querySelector(".bajar");
+  const AYUDAS = { cubo: ayudaCubo, radial: "Toca una dimensión o una variable para leerla", esfera: "Arrastra para girar · toca una dimensión o una variable para traerla al frente", molecula: "Arrastra para girar · toca el núcleo o un átomo para leerlo", lineamientos: "Toca un lineamiento, una variable o una dimensión para seguir sus hilos", facultades: "Toca una facultad, una dimensión, un cruce o una oferta para ver las competencias" };
   const cajaFlujo = document.getElementById("flujo");
   const armarFlujo = () => {
     flujo = NP_flujo({ caja: cajaFlujo, nodos, temasDe, lineamientos: LINS, ejes: NP_EJES, colEjes: EJE_C, colDim: COLORES, tinta: TEMA.tinta,
-      alTocar: (id) => seleccionar(seleccion && seleccion.id === id ? null : id), alPasar: (id) => { hover = id; } });
+      alTocar: (id) => seleccionar(seleccion && seleccion.id === id ? null : id), alPasar: (id) => { hover = enSVG() ? id : null; } });
+  };
+  const cajaMatriz = document.getElementById("matriz");
+  const armarMatriz = () => {
+    matriz = NP_matriz({ caja: cajaMatriz, dims: nodos.filter((d) => d.tipo === "nucleo"), unidades: UNIS, ofertas: OFERTAS, colDim: COLORES, tinta: TEMA.tinta,
+      alTocar: (id) => seleccionar(seleccion && seleccion.id === id ? null : id), alPasar: (id) => { hover = enSVG() ? id : null; } });
   };
   const cargarMolecula = async () => {
-    const { crear } = await import("./molecula.js?v=40");
+    const { crear } = await import("./molecula.js?v=43");
     const dims = nodos.filter((d) => d.tipo === "nucleo");
     molecula = crear({
       polos: molPolos.map((pos, i) => ({ pos, color: EJE_C[i] })), rPolo: M_POLO, rDim: M_DIM, rVar: M_VAR,
@@ -714,9 +731,12 @@
     modo = pedido;
     radial = modo === "radial";
     heroe.dataset.modo = modo;
-    if (seleccion === CENTRO || (seleccion && seleccion.tipo === "lineamiento" && modo !== "lineamientos")) seleccionar(null);
+    bajar.href = modo === "facultades" ? "#ofertas" : "#nucleos";
+    bajar.firstChild.data = modo === "facultades" ? "Ofertas a 2036 " : "Las cinco dimensiones ";
+    if (seleccion === CENTRO || (seleccion && SOLO_EN[seleccion.tipo] && SOLO_EN[seleccion.tipo] !== modo)) seleccionar(null);
     if (modo === "lineamientos") { if (!flujo) armarFlujo(); tFlujo = performance.now(); flujo.encuadrar(W, H, panelAbierto, true); }
-    cajaFlujo.inert = modo !== "lineamientos";
+    if (modo === "facultades") { if (!matriz) armarMatriz(); tFlujo = performance.now(); matriz.encuadrar(W, H, panelAbierto, true); }
+    cajaFlujo.inert = modo !== "lineamientos"; cajaMatriz.inert = modo !== "facultades";
     todos.forEach((o) => o.setAttribute("aria-pressed", o === b));
     ayuda.textContent = AYUDAS[modo];
     ayuda.style.opacity = "";
@@ -755,7 +775,52 @@
     pConex.appendChild(h);
     lista.forEach((v) => pConex.appendChild(boton(v)));
   }
+  // ---------- Panel de la sexta gráfica ----------
+  const titulillo = (t) => pConex.insertAdjacentHTML("beforeend", `<p class="conex-titulo">${t}</p>`);
+  const fila = (id, color, nombre, por) => {
+    const b = document.createElement("button");
+    b.className = "conex";
+    b.innerHTML = `<span class="conex-nombre"><span class="punto" style="background:${color}"></span>${nombre}</span><span class="conex-por">${por}</span>`;
+    b.addEventListener("click", () => seleccionar(id));
+    pConex.appendChild(b);
+  };
+  const pagina = (p) => (p.startsWith("Medicina") ? "doc. de " + p.replace(",", ", p.") : (p.includes("–") ? "pp. " : "p. ") + p);
+  const competencias = (lista) => lista.forEach((c) => pConex.insertAdjacentHTML("beforeend",
+    `<div class="comp" style="--c:${COLORES[c[0]]}"><p class="comp-nombre"><i class="${propia(c) ? "" : "hueco"}"></i>${c[1]}</p><p class="comp-ia">${c[5]}</p><p class="comp-pie">${c[2]} · ${pagina(c[3])} · responde a ${c[4].map((v) => v + " " + porId["t" + v].titulo).join("; ")}</p></div>`));
+  const enDim = (u, n) => u.c.filter((c) => c[0] === n);
+  const cuenta = (cs) => { const p = cs.filter(propia).length, q = cs.length - p; return [p ? p + " con respaldo propio" : "", q ? q + (q > 1 ? " declaradas" : " declarada") : ""].filter(Boolean).join(" y "); };
+  const FUENTES = window.NP_FUENTES || {}, numFuente = Object.keys(FUENTES);
+  const cita = (f) => `<a class="cita" href="${FUENTES[f][1]}" target="_blank" rel="noopener" title="${FUENTES[f][0]}">${numFuente.indexOf(f) + 1}</a>`;
+  const datosHoy = (o) => o.hoy.map(([t, f]) => `<p class="sin-lin">${t} ${cita(f)}</p>`).join("");
+  const rutaTexto = (o) => `<ol class="ruta-lista">${o.ruta.map(([a, t]) => `<li><b>${a}</b> ${t}</li>`).join("")}</ol>`;
+  function panelFacultades(d) {
+    pTipo.style.color = ""; pConex.innerHTML = "";
+    panel.style.setProperty("--acento", d.tipo === "unidad" ? TEMA.tinta : COLORES[d.tipo === "celda" ? d.n : d.dims[0]]);
+    if (d.tipo === "unidad") {
+      pTipo.textContent = d.clase; pTitulo.textContent = d.titulo; pTexto.textContent = d.texto;
+      nodos.filter((x) => x.tipo === "nucleo").forEach((x) => { const cs = enDim(d, x.n); if (cs.length) { titulillo(x.n + " · " + x.titulo); competencias(cs); } });
+      titulillo("Ofertas a las que puede aportar");
+      OFERTAS.filter((o) => o.aporta[d.id]).forEach((o) => fila(o.id, COLORES[o.dims[0]], o.letra + " · " + o.titulo, o.aporta[d.id][0]));
+      titulillo("Lo que falta"); pConex.insertAdjacentHTML("beforeend", `<p class="sin-lin">${d.falta}</p>`);
+    } else if (d.tipo === "celda") {
+      pTipo.textContent = d.u.corto + " · Dimensión " + d.n; pTitulo.textContent = porId["d" + d.n].titulo;
+      pTexto.textContent = d.u.titulo + ": " + cuenta(enDim(d.u, d.n)) + " en esta dimensión.";
+      titulillo("Competencias"); competencias(enDim(d.u, d.n));
+      titulillo("Ver también"); fila(d.u.id, TEMA.tinta, d.u.titulo, "Todas sus competencias"); fila("d" + d.n, COLORES[d.n], d.n + ". " + porId["d" + d.n].titulo, "Las demás unidades en esta dimensión");
+    } else {
+      pTipo.textContent = "Oferta posible " + d.letra; pTitulo.textContent = d.titulo; pTexto.textContent = d.texto;
+      titulillo("Necesidad que atiende"); d.vars.forEach((v) => fila("t" + v, COLORES[porId["t" + v].n], v + " · " + porId["t" + v].titulo, ""));
+      titulillo("Quién aporta qué"); Object.entries(d.aporta).forEach(([id, [que, ds]]) => fila(id, COLORES[ds[0]], porId[id].titulo, que));
+      titulillo("El mercado hoy"); pConex.insertAdjacentHTML("beforeend", datosHoy(d));
+      titulillo("Proyección a 2036"); pConex.insertAdjacentHTML("beforeend", `<p class="sin-lin">${d.futuro}</p>`);
+      titulillo("Ruta"); pConex.insertAdjacentHTML("beforeend", rutaTexto(d));
+      titulillo("Dónde trabajarían sus egresados"); pConex.insertAdjacentHTML("beforeend", `<p class="sin-lin">${d.empleo}</p>`);
+      titulillo("Lo que falta"); pConex.insertAdjacentHTML("beforeend", `<p class="sin-lin">${d.falta}</p>`);
+    }
+    panel.hidden = false; panel.scrollTop = 0;
+  }
   function llenarPanel(d) {
+    if (SOLO_EN[d.tipo] === "facultades") return panelFacultades(d);
     if (d === CENTRO) {
       pTipo.textContent = "Núcleo";
       panel.style.setProperty("--acento", TEMA.tinta);
@@ -788,6 +853,14 @@
     if (modo === "lineamientos" && d.tipo === "nucleo") {
       const ids = [...new Set(temasDe[d.n].flatMap((t) => vecinos[t.id]).filter((v) => v.link.tipo === "lineamiento").map((v) => v.id))].sort();
       grupo("Lineamientos que la orientan", ids.map((id) => ({ id, link: {} })));
+    }
+    if (modo === "facultades") {
+      const aporte = (u) => (d.tipo === "nucleo" ? enDim(u, d.n) : u.c.filter((c) => c[4].includes(d.num)));
+      titulillo("Quién tiene competencias");
+      UNIS.map((u) => [u, aporte(u)]).filter(([, cs]) => cs.length).sort((a, b) => b[1].filter(propia).length - a[1].filter(propia).length || b[1].length - a[1].length)
+        .forEach(([u, cs]) => fila(d.tipo === "nucleo" ? u.id + "-" + d.n : u.id, COLORES[d.n], u.titulo, d.tipo === "nucleo" ? cuenta(cs) : cs.map((c) => c[1]).join("; ")));
+      const sin = UNIS.filter((u) => !aporte(u).length).map((u) => u.corto);
+      if (d.tipo === "nucleo" && sin.length) pConex.insertAdjacentHTML("beforeend", `<p class="sin-lin">Sin competencias en su documento: ${sin.join(", ")}.</p>`);
     }
     grupo("Variables", d.tipo === "nucleo" ? est : []);
     grupo("Se conecta con", verCruces ? vs.filter((v) => v.link.tipo === "cruce") : []);
@@ -893,6 +966,30 @@
     s.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); irA("d" + n); } });
   });
 
+  // ---------- Ofertas a 2036: necesidad + capacidad + mercado, sobre una línea de tiempo ----------
+  if (window.NP_TEMA && OFERTAS.length) {
+    const A0 = 2026, A1 = 2036, pos = (a) => ((a - A0) / (A1 - A0)) * 100;
+    const anios = Array.from({ length: A1 - A0 + 1 }, (_, i) => A0 + i);
+    const eje = `<div class="of-eje" aria-hidden="true"><span></span><div class="of-pista">${anios.map((a) => `<i style="left:${pos(a)}%" class="${(a - A0) % 2 ? "impar" : ""}">${a}</i>`).join("")}</div></div>`;
+    document.getElementById("of-lista").innerHTML = eje + OFERTAS.map((o) => `<details class="of" style="--c:${COLORES[o.dims[0]]}" id="of-${o.letra}">
+      <summary><span class="of-nombre"><b>${o.letra}</b><span>${o.titulo}</span></span>
+        <span class="of-pista" aria-label="Ruta: ${o.ruta.map((r) => r.join(", ")).join("; ")}"><span class="of-linea" style="left:${pos(o.ruta[0][0])}%"></span>${o.ruta.map(([a, t], i) => `<span class="of-hito" style="left:${pos(a)}%;width:${pos(A0 + (o.ruta[i + 1] ? o.ruta[i + 1][0] : A1 + 0.6) - a)}%"><i></i><em>${t}</em></span>`).join("")}</span></summary>
+      <div class="of-cuerpo">
+        <p class="of-texto">${o.texto}</p>
+        <div><h4>Necesidad</h4><ul>${o.vars.map((v) => `<li>${v} · ${porId["t" + v].titulo}</li>`).join("")}</ul></div>
+        <div><h4>Capacidad</h4><ul>${Object.entries(o.aporta).map(([id, [que]]) => `<li><b>${porId[id].corto}.</b> ${que}</li>`).join("")}</ul><p class="of-falta"><b>Falta.</b> ${o.falta}</p></div>
+        <div><h4>Mercado hoy</h4>${datosHoy(o)}<h4>Dónde trabajarían</h4><p class="sin-lin">${o.empleo}</p></div>
+        <div><h4>Proyección a 2036</h4><p class="sin-lin">${o.futuro}</p><h4>Ruta</h4>${rutaTexto(o)}</div>
+        <button type="button" class="of-ver" data-id="${o.id}">Ver en la gráfica</button>
+      </div></details>`).join("");
+    document.getElementById("of-senales").innerHTML = NP_SENALES.map(([a, t, ...fs]) => `<li><b>${a}</b><span>${t} ${fs.map(cita).join(" ")}</span></li>`).join("");
+    document.getElementById("of-fuentes").innerHTML = numFuente.map((f) => `<li><a href="${FUENTES[f][1]}" target="_blank" rel="noopener">${FUENTES[f][0]}</a></li>`).join("");
+    document.querySelectorAll(".of-ver").forEach((b) => b.addEventListener("click", () => {
+      document.querySelector('[data-vista="facultades"]').click();
+      irA(b.dataset.id);
+    }));
+  }
+
   // ---------- PDF: el navegador imprime la página con una hoja de estilos propia ----------
   // Anexo solo para impresión: cada dimensión con todas sus variables y las relaciones.
   const pct = (m) => NP_EJES.map((e, i) => `${e} ${Math.round(m[i] * 100)}%`).join(" · ");
@@ -923,6 +1020,17 @@
       const libres = nodos.filter((d) => d.tipo === "tema" && !vecinos[d.id].some((v) => v.link.tipo === "lineamiento"));
       h += `<div class="anexo-var" style="--c:#FF6A1F"><h4>Variables sin lineamiento directo</h4><p>${libres.map((d) => d.num + " " + esc(d.titulo)).join(" · ")}</p></div>`;
     }
+    if (window.NP_TEMA) { // y las competencias de cada facultad, con las ofertas que resultan
+      h += `<div class="anexo-rel"><h3>Competencias de facultades y departamentos</h3></div>`;
+      UNIS.forEach((u) => {
+        h += `<div class="anexo-var" style="--c:${TEMA.tinta}"><h4>${esc(u.titulo)}</h4><p>${esc(u.texto)}</p><ul class="anexo-comp">${u.c.map((c) => `<li style="--c:${COLORES[c[0]]}"><b>${c[0]} · ${esc(c[1])}</b> (${c[2]}, ${pagina(c[3])}). ${esc(c[5])}</li>`).join("")}</ul><p class="anexo-pert">Lo que falta: ${esc(u.falta)}</p></div>`;
+      });
+      h += `<div class="anexo-rel"><h3>Ofertas posibles en IA, 2026–2036</h3></div>`;
+      OFERTAS.forEach((o) => {
+        h += `<div class="anexo-var" style="--c:${COLORES[o.dims[0]]}"><h4>${o.letra} · ${esc(o.titulo)}</h4><p>${esc(o.texto)}</p><p><b>Necesidad.</b> ${o.vars.map((v) => v + " " + esc(porId["t" + v].titulo)).join("; ")}.</p><p><b>Capacidad.</b> ${Object.entries(o.aporta).map(([id, [que]]) => `<b>${porId[id].corto}:</b> ${esc(que)}`).join(" ")}</p><p><b>Mercado hoy.</b> ${o.hoy.map(([t, f]) => `${esc(t)} [${numFuente.indexOf(f) + 1}]`).join(" ")}</p><p><b>Proyección a 2036.</b> ${esc(o.futuro)}</p><p><b>Ruta.</b> ${o.ruta.map(([a, t]) => `${a}: ${esc(t.charAt(0).toLowerCase() + t.slice(1))}`).join("; ")}. <b>Dónde trabajarían.</b> ${esc(o.empleo)}</p><p class="anexo-pert">Lo que falta: ${esc(o.falta)}</p></div>`;
+      });
+      h += `<div class="anexo-var" style="--c:${TEMA.tinta}"><h4>Fuentes del mercado</h4><p>${numFuente.map((f, i) => `[${i + 1}] ${esc(FUENTES[f][0])}`).join(". ")}.</p><p class="anexo-pert">Los datos tienen fuente. La proyección, la ruta y los años son una lectura para discutir.</p></div>`;
+    }
     anexo.innerHTML = h;
   }
   armarAnexo();
@@ -931,7 +1039,7 @@
   function fotoGrafo() {
     if (seleccion) seleccionar(null);
     hover = null;
-    if (modo === "lineamientos") { flujo.marcar(null); flujo.encuadrar(W, H, false, true); return; } // ya es vectorial
+    if (enSVG()) { enSVG().marcar(null); enSVG().encuadrar(W, H, false, true); return; } // ya es vectorial
     vista = { ...meta }; vistaR = { ...metaR }; k = radial ? 1 : 0; km = modo === "molecula" ? 1 : 0; ke = modo === "esfera" ? 1 : 0;
     dibujar();
     if (km) pintarMolecula(1, true);

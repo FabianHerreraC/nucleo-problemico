@@ -9,7 +9,7 @@
 // la misma página en dos versiones: la oscura y, con ?claro, la de colores claros
 if (new URLSearchParams(location.search).has("claro")) document.documentElement.classList.add("claro");
 </script>
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 
@@ -17,7 +17,9 @@ if (new URLSearchParams(location.search).has("claro")) document.documentElement.
   <canvas id="grafo" aria-label="Espacio 3D con ejes bio, psicosocial y cultural donde se ubican las cinco dimensiones y sus 33 variables"></canvas>
   <div id="etiquetas" aria-hidden="true"></div>
   <div id="flujo" class="flujo" inert></div>
+  <div id="matriz" class="flujo" inert></div>
   <p class="clave"><i></i> Variable sin lineamiento directo</p>
+  <p class="clave clave-fac"><i class="lleno"></i> Línea, grupo, programa o enfoque propio <i></i> Solo competencia declarada</p>
 
   <img id="grafo-img" alt="Espacio 3D de las cinco dimensiones y sus variables">
   <button class="pdf" id="pdf" type="button">Descargar PDF</button>
@@ -29,7 +31,7 @@ if (new URLSearchParams(location.search).has("claro")) document.documentElement.
   </header>
 
   <div class="vistas" role="group" aria-label="Tipo de gráfica">
-    <button type="button" data-vista="cubo" aria-pressed="true">Cubo<span> 3D</span></button><button type="button" data-vista="radial" aria-pressed="false">Radial<span> 2D</span></button><button type="button" data-vista="molecula" aria-pressed="false">Molécula<span> 3D</span></button><button type="button" data-vista="lineamientos" aria-pressed="false">Lineamientos</button><button type="button" data-vista="esfera" aria-pressed="false">Esfera<span> 3D</span></button>
+    <button type="button" data-vista="cubo" aria-pressed="true">Cubo<span> 3D</span></button><button type="button" data-vista="radial" aria-pressed="false">Radial<span> 2D</span></button><button type="button" data-vista="molecula" aria-pressed="false">Molécula<span> 3D</span></button><button type="button" data-vista="lineamientos" aria-pressed="false">Lineamientos</button><button type="button" data-vista="esfera" aria-pressed="false">Esfera<span> 3D</span></button><button type="button" data-vista="facultades" aria-pressed="false">Facultades</button>
   </div>
 
   <label class="cruces"><input type="checkbox" id="ver-cruces" checked> Mostrar cruces entre temas</label>
@@ -66,7 +68,16 @@ if (new URLSearchParams(location.search).has("claro")) document.documentElement.
       </div>
     </div>
   </div>
-  <p class="nota">Cada palabra subrayada corresponde a una de las cinco dimensiones: tócala para verla en el grafo. Dimensiones: documento «Núcleo problémico para el trabajo con IA en la Universidad El Bosque». Variables (01–33), definiciones y ejemplos: los núcleos problémicos de la cartografía de la Maestría en IA para el Conocimiento y la Creación (MIACC).<span class="nota-lin"> Lineamientos (7.1–7.9): «Lineamientos generales para el uso, desarrollo, gestión y apropiación crítica y responsable de la Inteligencia Artificial», Universidad El Bosque. El cruce entre lineamientos y variables es una lectura interpretativa.</span></p>
+  <p class="nota">Cada palabra subrayada corresponde a una de las cinco dimensiones: tócala para verla en el grafo. Dimensiones: documento «Núcleo problémico para el trabajo con IA en la Universidad El Bosque». Variables (01–33), definiciones y ejemplos: los núcleos problémicos de la cartografía de la Maestría en IA para el Conocimiento y la Creación (MIACC).<span class="nota-lin"> Lineamientos (7.1–7.9): «Lineamientos generales para el uso, desarrollo, gestión y apropiación crítica y responsable de la Inteligencia Artificial», Universidad El Bosque. El cruce entre lineamientos y variables es una lectura interpretativa. Facultades: ocho «Lineamientos para la implementación de la Política de formación para la investigación» (2019), que no mencionan la IA; su relación con las dimensiones y las ofertas posibles son una lectura interpretativa.</span></p>
+</section>
+
+<section id="ofertas" class="ofertas" aria-labelledby="t-ofertas">
+  <h2 id="t-ofertas" class="seccion-titulo">Ofertas posibles en IA, 2026–2036</h2>
+  <p class="of-intro">Cada oferta junta tres cosas: una necesidad del núcleo problémico, una capacidad que las facultades ya tienen y una señal del mercado actual. Toca una para ver de dónde sale y hacia dónde va.</p>
+  <ol id="of-senales" class="of-senales"></ol>
+  <div id="of-lista" class="of-lista"></div>
+  <p class="nota">Los datos del mercado llevan su fuente. La proyección a 2036, la ruta y los años son una lectura interpretativa para discutir con las facultades, no una decisión institucional. Abren en 2027 las ofertas cuya unidad líder ya nombra una línea, un grupo o un programa en el tema; en 2028, las que necesitan confirmar líneas o sumar un aliado; en 2029, la que hoy no tiene quien la lidere. Los posgrados dependen, además, de obtener el registro calificado.</p>
+  <details class="of-fuentes-caja"><summary>Fuentes del mercado</summary><ol id="of-fuentes"></ol></details>
 </section>
 
 <section id="anexo" class="anexo solo-impresion" aria-hidden="true"></section>
@@ -90,9 +101,11 @@ if (document.documentElement.classList.contains("claro")) { puerta.href = "./"; 
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
-<script src="data.js?v=40"></script>
-<script src="lineamientos.js?v=40"></script>
-<script src="flujo.js?v=40"></script>
-<script src="app.js?v=40"></script>
+<script src="data.js?v=43"></script>
+<script src="lineamientos.js?v=43"></script>
+<script src="flujo.js?v=43"></script>
+<script src="facultades.js?v=43"></script>
+<script src="matriz.js?v=43"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
