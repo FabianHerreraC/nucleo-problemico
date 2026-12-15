@@ -9,7 +9,9 @@
   const temasDe = {};
   nodos.forEach((d) => { if (d.tipo === "tema") (temasDe[d.n] = temasDe[d.n] || []).push(d); });
 
-  const FONDO = "#0b0b0d";
+  // Colores base: los de la página oscura, o los de la clara si data.js define NP_TEMA
+  const TEMA = window.NP_TEMA || { fondo: "#0b0b0d", tinta: "#ffffff", grano: "rgb(244,244,242)", grano2: "rgb(206,206,212)", mezcla: "lighter" };
+  const FONDO = TEMA.fondo;
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
   // ---------- Azar con semilla ----------
@@ -31,7 +33,7 @@
 
   // ---------- Granos (posiciones fijas en el cubo 0..1) ----------
   const granos = [];
-  const BLANCO = "rgb(244,244,242)", GRIS = "rgb(206,206,212)";
+  const BLANCO = TEMA.grano, GRIS = TEMA.grano2;
   nodos.forEach((d) => {
     const esN = d.tipo === "nucleo";
     const cant = esN ? 1900 : 380, sigma = esN ? 0.034 : 0.021;
@@ -40,7 +42,7 @@
       const g = Math.hypot(gx, gy, gz);
       granos.push({
         p: [d.m[0] + gx * sigma, d.m[1] + gy * sigma, d.m[2] + gz * sigma],
-        id: d.id, n: d.n, s: 0.7 + rnd() * 1.1,
+        id: d.id, n: d.n, o: [gx, gy], s: 0.7 + rnd() * 1.1,
         al: Math.max(0.06, (esN ? 0.75 : 0.65) - g * 0.17), fill: esN ? BLANCO : GRIS,
       });
     }
@@ -52,7 +54,7 @@
       const t = rnd(), ancho = 0.008 + 0.02 * Math.sin(Math.PI * t);
       granos.push({
         p: [a[0] + (b[0] - a[0]) * t + gauss() * ancho, a[1] + (b[1] - a[1]) * t + gauss() * ancho, a[2] + (b[2] - a[2]) * t + gauss() * ancho],
-        id: l.target, n: porId[l.source].n, s: 0.6 + rnd() * 0.8, al: 0.12 + rnd() * 0.22, fill: GRIS,
+        id: l.target, n: porId[l.source].n, l, t, s: 0.6 + rnd() * 0.8, al: 0.12 + rnd() * 0.22, fill: GRIS,
       });
     }
   });
@@ -71,13 +73,103 @@
     return [v.cx + x1 * f * v.S, v.cy - y2 * f * v.S, z2, f];
   }
 
+  // ---------- Mapa radial 2D ----------
+  // Al centro, Bio, Psicosocial y Cultural; un anillo con las dimensiones y otro con sus variables.
+  // Las posiciones (d.r) van en unidades del anillo exterior. El giro del anillo se elige para que
+  // cada dimensión quede del lado de los ejes en los que más pesa.
+  const POLOS = [Math.PI / 6, -Math.PI / 2, (5 * Math.PI) / 6]; // bio, psicosocial, cultural: igual que en el cubo
+  const R_POLO = 0.17, R_DIM = 0.6;
+  const polar = (a, rad) => [Math.cos(a) * rad, Math.sin(a) * rad];
+  (function ubicarRadial() {
+    const dims = nodos.filter((d) => d.tipo === "nucleo"), HUECO = 0.9;
+    const paso = (Math.PI * 2) / (nodos.length - dims.length + dims.length * HUECO);
+    let acum = 0;
+    const centro = {};
+    dims.forEach((d) => { const c = temasDe[d.n].length; centro[d.n] = -(acum + c / 2) * paso; acum += c + HUECO; });
+    let mejor = 0, costo = Infinity;
+    for (let g = 0; g < 360; g++) {
+      const f = (g * Math.PI) / 180;
+      const c = dims.reduce((s, d) => s - d.m.reduce((q, m, i) => q + m * Math.cos(centro[d.n] + f - POLOS[i]), 0), 0);
+      if (c < costo) { costo = c; mejor = f; }
+    }
+    const giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const tira = (d) => Math.atan2(...[1, 0].map((e) => d.m.reduce((s, m, i) => s + m * polar(POLOS[i], 1)[e], 0)));
+    dims.forEach((d) => {
+      const a0 = centro[d.n] + mejor, vs = temasDe[d.n];
+      d.a = giro(a0); d.r = polar(a0, R_DIM);
+      // dentro de su dimensión, cada variable se acerca al eje que más la atrae
+      [...vs].sort((x, y) => giro(tira(x) - a0) - giro(tira(y) - a0)).forEach((t, i) => {
+        const a = a0 + (i - (vs.length - 1) / 2) * paso;
+        t.a = giro(a); t.r = polar(a, 1);
+      });
+    });
+  })();
+  const curva = (a, c, b, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; };
+  // punto de control de cada línea: las ramas salen hacia afuera; los cruces se curvan hacia el centro
+  links.forEach((l) => {
+    const a = porId[l.source].r, b = porId[l.target].r;
+    l.c = l.tipo === "estructura" ? polar(porId[l.target].a, 0.74) : [(a[0] + b[0]) * 0.22, (a[1] + b[1]) * 0.22];
+  });
+
   // ---------- Estado ----------
+  let modo = "cubo", radial = false, k = 0; // k: 0 = cubo, 1 = radial; entre los dos se interpola
+  let vistaR = { cx: 0, cy: 0, R: 100, T: 100 }, metaR = { cx: 0, cy: 0, R: 100, T: 100 };
+  const enR = (q) => [vistaR.cx + q[0] * vistaR.R, vistaR.cy + q[1] * vistaR.R];
+  const suave = (t) => t * t * (3 - 2 * t);
+  function mezclar(p3, q) { // posición en pantalla entre el cubo y el mapa radial
+    if (!k) return p3;
+    const e = suave(k), [x, y] = enR(q);
+    return [p3[0] + (x - p3[0]) * e, p3[1] + (y - p3[1]) * e, p3[2] * (1 - e), p3[3] + (1 - p3[3]) * e];
+  }
+  // ---------- Molécula 3D ----------
+  // Posiciones en unidades propias; gira con la misma cámara del cubo. La pinta molecula.js.
+  const M_POLO = 0.74, M_DIM = 0.44, M_VAR = 0.11;
+  const molPolos = POLOS.map((a) => [Math.cos(a) * 0.46, -Math.sin(a) * 0.46, 0]);
+  const norma = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  nodos.filter((d) => d.tipo === "nucleo").forEach((d, i) => {
+    const u = norma([Math.cos(d.a), -Math.sin(d.a), [0.45, 0.7, -0.6, 0.5, -0.85][i]]); // cada átomo del lado de sus ejes
+    d.mol = u.map((x) => x * 2.1);
+    // las variables brotan hacia afuera, repartidas en un casquete alrededor del átomo
+    const e1 = norma(cruz(u, [0.2, 0.9, 0.35])), e2 = cruz(u, e1), vs = temasDe[d.n];
+    vs.forEach((t, j) => {
+      const ang = Math.acos(1 - (j + 0.5) / vs.length * 1.05), az = j * 2.39996;
+      t.mol = d.mol.map((x, q) => x + 0.95 * (u[q] * Math.cos(ang) + Math.sin(ang) * (e1[q] * Math.cos(az) + e2[q] * Math.sin(az))));
+    });
+  });
+  const CENTRO = NP_MODELO;
+  let molecula = null, km = 0; // km: 0 = cubo o radial, 1 = molécula
+  const vMol = () => ({ cx: vistaR.cx, cy: vistaR.cy, esc: vistaR.T / 3 });
+  function enMol(p) {
+    const v = vMol(), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const x = p[0] * cy + p[2] * sy, z1 = -p[0] * sy + p[2] * cy, y = p[1] * cp - z1 * sp, z = p[1] * sp + z1 * cp;
+    const dist = H / 2 / (v.esc * Math.tan(Math.PI / 12)), f = dist / (dist - z);
+    return [v.cx + x * f * v.esc, v.cy - y * f * v.esc, z, f];
+  }
+  const fundir = (a, b) => { const e = suave(km); return a.map((x, i) => x + (b[i] - x) * e); };
+  function posNodo(d) {
+    if (d === CENTRO) return enMol([0, 0, 0]);
+    if (km === 1) return enMol(d.mol);
+    const p = mezclar(proyectar(d.m, cam, vista), d.r);
+    return km ? fundir(p, enMol(d.mol)) : p;
+  }
   const vecinos = {};
   nodos.forEach((d) => (vecinos[d.id] = []));
   links.forEach((l) => {
     vecinos[l.source].push({ id: l.target, link: l });
     vecinos[l.target].push({ id: l.source, link: l });
   });
+  // el modelo central solo existe como nodo en la molécula
+  porId[CENTRO.id] = CENTRO;
+  vecinos[CENTRO.id] = nodos.filter((d) => d.tipo === "nucleo").map((d) => ({ id: d.id, link: { tipo: "enlace" } }));
+  // los lineamientos solo son nodos en la cuarta gráfica
+  const LINS = window.NP_LINEAMIENTOS || [];
+  LINS.forEach((l) => {
+    porId[l.id] = l;
+    vecinos[l.id] = Object.entries(l.orienta).map(([id, por]) => ({ id, link: { tipo: "orienta", por } }));
+    vecinos[l.id].forEach((v) => vecinos[v.id].push({ id: l.id, link: { tipo: "lineamiento", por: v.link.por } }));
+  });
+  let flujo = null, tFlujo = 0;
   let seleccion = null, resaltados = new Set(), verCruces = true, hover = null, panelAbierto = false;
 
   const canvas = document.getElementById("grafo");
@@ -99,6 +191,11 @@
     const arriba = movil() ? 90 : 80, abajo = movil() && panelAbierto ? H * 0.62 : 70;
     const aw = W - izq - der, ah = H - arriba - abajo;
     meta = { cx: izq + aw / 2, cy: arriba + ah / 2 + ah * 0.04, S: Math.max(120, Math.min(aw, ah) * (movil() ? 0.64 : 0.66)) };
+    // el radial deja alrededor el espacio de los nombres (en el celular solo van los números)
+    const ah2 = H - (movil() ? 150 : 44) - (movil() && panelAbierto ? H * 0.62 : 44);
+    const total = movil() ? Math.min(W - 24, ah2) / 2 : Math.min(aw, ah2) / 2;
+    metaR = { cx: izq + aw / 2, cy: (movil() ? 150 : 44) + ah2 / 2, T: total, R: Math.max(52, total - (movil() ? 24 : Math.min(150, total * 0.36))) };
+    if (flujo && modo === "lineamientos") flujo.encuadrar(W, H, panelAbierto);
   }
 
   // ---------- Dibujo ----------
@@ -111,6 +208,45 @@
       c.fillStyle = `rgb(${Math.round(a1[0] + (a2[0] - a1[0]) * t)},${Math.round(a1[1] + (a2[1] - a1[1]) * t)},${Math.round(a1[2] + (a2[2] - a1[2]) * t)})`;
       c.fillRect(x1 + (x2 - x1) * t - tam / 2, y1 + (y2 - y1) * t - tam / 2, tam, tam);
     }
+  }
+
+  function puntosCurva(c, a, q, b, col1, col2, alpha, paso, tam) {
+    const n = Math.max(2, Math.floor((Math.hypot(q[0] - a[0], q[1] - a[1]) + Math.hypot(b[0] - q[0], b[1] - q[1])) / paso));
+    const a1 = rgb(col1), a2 = rgb(col2);
+    c.globalAlpha = alpha;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, [x, y] = curva(a, q, b, t);
+      c.fillStyle = `rgb(${a1.map((v, j) => Math.round(v + (a2[j] - v) * t))})`;
+      c.fillRect(x - tam / 2, y - tam / 2, tam, tam);
+    }
+  }
+
+  // Centro del mapa radial: tres campos de color que se cruzan y los hilos que salen a cada dimensión
+  function dibujarCentro(e) {
+    const { R } = vistaR;
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = enR(polar(POLOS[i], R_POLO)), col = rgb(EJE_C[i]).join(","), rad = R * 0.36;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, `rgba(${col},.34)`); g.addColorStop(0.55, `rgba(${col},.16)`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.globalAlpha = e; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    // anillos de referencia
+    for (const rad of [R_DIM, 1]) {
+      const n = Math.floor((Math.PI * 2 * R * rad) / 7);
+      ctx.fillStyle = TEMA.tinta; ctx.globalAlpha = 0.2 * e;
+      for (let i = 0; i < n; i++) { const [x, y] = enR(polar((i / n) * Math.PI * 2, rad)); ctx.fillRect(x - 0.5, y - 0.5, 1, 1); }
+    }
+    // de cada eje a cada dimensión: más grueso y más lleno cuanto más pertenece
+    for (const d of nodos) {
+      if (d.tipo !== "nucleo") continue;
+      const vivo = !seleccion || resaltados.has(d.id);
+      d.m.forEach((m, i) => {
+        const a = enR(polar(POLOS[i], R_POLO)), b = enR(d.r), q = enR(polar(d.a, R_DIM * 0.55));
+        puntosCurva(ctx, a, q, b, EJE_C[i], EJE_C[i], e * (vivo ? 0.15 + m * 0.75 : 0.06), 5.5 - m * 2.5, 0.8 + m * 1.9);
+      });
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Ejes y planos de referencia, punteados
@@ -144,7 +280,7 @@
     }
     // los tres ejes, con marcas cada cuarto
     for (let i = 0; i < 3; i++) {
-      linea([0, 0, 0], unit(i, 1.12), "#ffffff", EJE_C[i], 0.95, 3, 2);
+      linea([0, 0, 0], unit(i, 1.12), TEMA.tinta, EJE_C[i], 0.95, 3, 2);
       const o = P([0, 0, 0]);
       for (const t of [0.25, 0.5, 0.75, 1]) {
         const [x, y] = P(unit(i, t));
@@ -165,27 +301,45 @@
     ctx.globalAlpha = 1;
     ctx.fillStyle = FONDO;
     ctx.fillRect(0, 0, W, H);
-    dibujarEjes(ctx, vista, cam);
+    if (km === 1) { pintarMolecula(1); pintarEtiquetas(); return; }
+    const e = suave(k);
+    if (e < 1) {
+      dibujarEjes(ctx, vista, cam);
+      if (e) { ctx.globalAlpha = e; ctx.fillStyle = FONDO; ctx.fillRect(0, 0, W, H); }
+    }
+    if (e) dibujarCentro(e);
 
     // Sombra de cada dimensión sobre el piso (bio × cultural): una plomada punteada
     for (const d of nodos) {
-      if (d.tipo !== "nucleo") continue;
+      if (e > 0 || d.tipo !== "nucleo") continue;
       if (seleccion && !resaltados.has(d.id)) continue;
       const [x1, y1] = proyectar(d.m, cam, vista);
       const [x2, y2] = proyectar([d.m[0], 0, d.m[2]], cam, vista);
       puntos(ctx, x1, y1, x2, y2, NP_EJES_COLOR[1], NP_EJES_COLOR[1], 0.35, 5, 1.2);
       ctx.globalAlpha = 0.7;
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = TEMA.tinta;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.ellipse(x2, y2, 5, 2.2, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = TEMA.mezcla;
     const esc = Math.max(0.8, Math.min(1.3, vista.S / 420));
     for (const g of granos) {
-      const [x, y, z, f] = proyectar(g.p, cam, vista);
+      let [x, y, z, f] = proyectar(g.p, cam, vista);
+      if (k) {
+        let q;
+        if (g.l) {
+          const w = 0.03 * Math.sin(Math.PI * g.t);
+          q = curva(porId[g.l.source].r, g.l.c, porId[g.l.target].r, g.t);
+          q = [q[0] + (g.s - 1) * w, q[1] + (g.al - 0.23) * 4 * w];
+        } else {
+          const d = porId[g.id], sg = d.tipo === "nucleo" ? 0.042 : 0.019;
+          q = [d.r[0] + g.o[0] * sg, d.r[1] + g.o[1] * sg];
+        }
+        [x, y, z, f] = mezclar([x, y, z, f], q);
+      }
       const vivo = !seleccion || resaltados.has(g.id);
       const al = g.al * 0.5 * profundidad(z) * (vivo ? 1 : 0.1);
       if (al < 0.015) continue;
@@ -201,8 +355,13 @@
       const s = porId[l.source], t = porId[l.target];
       const activa = seleccion && (l.source === seleccion.id || l.target === seleccion.id);
       if (seleccion && !activa) continue;
-      const [x1, y1, z1] = proyectar(s.m, cam, vista), [x2, y2, z2] = proyectar(t.m, cam, vista);
+      const [x1, y1, z1] = posNodo(s), [x2, y2, z2] = posNodo(t);
       const prof = profundidad((z1 + z2) / 2);
+      if (k) {
+        const q = mezclar([(x1 + x2) / 2, (y1 + y2) / 2, 0, 1], l.c), est = l.tipo === "estructura";
+        puntosCurva(ctx, [x1, y1], q, [x2, y2], COLORES[s.n], COLORES[t.n], activa ? 1 : est ? 0.85 : 0.5, est || activa ? 2.8 : 4.2, activa ? 2 : est ? 1.7 : 1.3);
+        continue;
+      }
       if (l.tipo === "estructura") puntos(ctx, x1, y1, x2, y2, COLORES[s.n], COLORES[t.n], (activa ? 1 : 0.85) * prof, 2.8, activa ? 2 : 1.7);
       else puntos(ctx, x1, y1, x2, y2, COLORES[s.n], COLORES[t.n], (activa ? 1 : 0.6) * prof, activa ? 2.8 : 3.6, activa ? 2 : 1.4);
     }
@@ -210,9 +369,9 @@
     for (const id of [hover, seleccion && seleccion.id]) {
       if (!id) continue;
       const d = porId[id];
-      const [x, y] = proyectar(d.m, cam, vista);
+      const [x, y] = posNodo(d);
       ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = TEMA.tinta;
       ctx.lineWidth = 1;
       ctx.setLineDash([2, 3]);
       ctx.beginPath();
@@ -221,10 +380,19 @@
       ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
+    if (km) pintarMolecula(suave(km));
     pintarEtiquetas();
   }
+  function pintarMolecula(e, yaFinal) {
+    if (!molecula) return;
+    const abierta = seleccion && seleccion !== CENTRO ? "d" + seleccion.n : null;
+    const img = molecula.render({ W, H, dpr, cam, v: vMol(), resaltados: seleccion ? resaltados : null, abierta, verCruces, yaFinal });
+    ctx.globalAlpha = e; ctx.fillStyle = FONDO; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
 
-  const radioToque = (d) => (d.tipo === "nucleo" ? Math.max(14, vista.S * 0.045) : Math.max(10, vista.S * 0.028));
+  const radioToque = (d) => (km > 0.5 ? vMol().esc * posNodo(d)[3] * (d === CENTRO ? 1.1 : d.tipo === "nucleo" ? M_DIM : 0.17) : k > 0.5 ? (d.tipo === "nucleo" ? Math.max(15, vistaR.R * 0.09) : Math.max(8, vistaR.R * 0.045)) : d.tipo === "nucleo" ? Math.max(14, vista.S * 0.045) : Math.max(10, vista.S * 0.028));
 
   // ---------- Etiquetas HTML ----------
   const capa = document.getElementById("etiquetas");
@@ -232,7 +400,12 @@
     const e = document.createElement("div");
     e.className = "et " + d.tipo;
     if (d.tipo === "nucleo") e.innerHTML = `<span>${d.titulo}</span>`;
-    else e.textContent = d.titulo;
+    else {
+      e.innerHTML = `<b class="nu">${d.num}</b><span>${d.titulo}</span>`;
+      e.addEventListener("click", () => seleccionar(d.id));
+      e.addEventListener("pointerenter", () => { hover = d.id; });
+      e.addEventListener("pointerleave", () => { hover = null; });
+    }
     capa.appendChild(e);
     return { d, e };
   });
@@ -243,12 +416,47 @@
     e.style.color = NP_EJES_COLOR[i];
     capa.appendChild(e);
     const p = [0, 0, 0]; p[i] = 1.2;
-    return { e, p };
+    return { e, p, q: polar(POLOS[i], R_POLO), i };
   });
 
+  // En el radial los nombres de las variables siguen su radio hacia afuera; en el celular, solo el número
+  function etiquetaRadial(d, e, x, y) {
+    const vivo = !seleccion || resaltados.has(d.id);
+    e.classList.remove("oculta");
+    e.classList.toggle("tenue", !vivo);
+    e.classList.toggle("fuerte", d.id === hover || (!!seleccion && vivo));
+    e.style.zIndex = d.tipo === "nucleo" ? "300" : "200";
+    if (d.tipo === "nucleo") { e.style.transform = `translate(${x}px, ${y + radioToque(d) * 0.75}px) translate(-50%, 0)`; return; }
+    if (movil()) {
+      const [dx, dy] = polar(d.a, 14);
+      e.style.transform = `translate(${x + dx}px, ${y + dy}px) translate(-50%, -50%)`;
+      return;
+    }
+    const izq = Math.abs(d.a) > Math.PI / 2, sep = 14;
+    e.style.textAlign = izq ? "right" : "left";
+    e.style.transform = `translate(${x}px, ${y}px) rotate(${d.a + (izq ? Math.PI : 0)}rad) translate(${izq ? `calc(-100% - ${sep}px)` : sep + "px"}, -50%)`;
+  }
+
+  function etiquetaMolecula(d, e, x, y, z) {
+    const vivo = !seleccion || resaltados.has(d.id), dim = d.tipo === "nucleo";
+    e.classList.toggle("oculta", !dim && !(seleccion && seleccion !== CENTRO && seleccion.n === d.n));
+    e.classList.toggle("tenue", dim && !vivo);
+    e.classList.toggle("fuerte", d.id === hover || (!!seleccion && seleccion.id === d.id));
+    e.style.textAlign = "center";
+    e.style.zIndex = String(Math.round((z + 4) * 100));
+    // el nombre va del lado de afuera (arriba o abajo del átomo) para no tapar el núcleo
+    const sube = dim && y < vMol().cy - 12;
+    e.style.transform = sube ? `translate(${x}px, ${y - radioToque(d) - 5}px) translate(-50%, -100%)`
+      : `translate(${x}px, ${y + radioToque(d) * (dim ? 1 : 0.8) + 4}px) translate(-50%, 0)`;
+  }
+
   function pintarEtiquetas() {
+    capa.classList.toggle("radial", k > 0.5 && km <= 0.5);
+    capa.classList.toggle("molecula", km > 0.5);
     for (const { d, e } of etiquetas) {
-      const [x, y, z] = proyectar(d.m, cam, vista);
+      const [x, y, z] = posNodo(d);
+      if (km > 0.5) { etiquetaMolecula(d, e, x, y, z); continue; }
+      if (k > 0.5) { etiquetaRadial(d, e, x, y); continue; }
       e.style.transform = `translate(${x}px, ${y + radioToque(d) * 0.9}px) translate(-50%, 0)`;
       e.style.zIndex = String(Math.round((z + 1) * 100));
       if (d.tipo === "nucleo") {
@@ -261,8 +469,10 @@
         e.classList.toggle("fuerte", d.id === hover || (seleccion && resaltados.has(d.id)));
       }
     }
-    for (const { e, p } of etEjes) {
-      let [x, y] = proyectar(p, cam, vista);
+    for (const { e, p, q, i } of etEjes) {
+      let [x, y, z] = mezclar(proyectar(p, cam, vista), q);
+      if (km) [x, y, z] = fundir([x, y, z, 1], enMol(molPolos[i].map((v) => v * 1.5)));
+      e.classList.toggle("oculta", km > 0.5 && z < -0.12); // detrás del núcleo no se lee
       const m = e.offsetWidth / 2 + 10; // el nombre del eje nunca se sale de la pantalla
       x = Math.max(m, Math.min(W - m, x));
       e.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
@@ -272,20 +482,33 @@
   // ---------- Bucle: giro lento, encuadre suave ----------
   let arrastrando = false, ultimoToque = 0;
   function bucle() {
-    for (const k of ["cx", "cy", "S"]) {
-      const dlt = meta[k] - vista[k];
-      vista[k] = Math.abs(dlt) > 0.3 ? vista[k] + dlt * 0.16 : meta[k];
+    if (modo === "lineamientos") { // la cuarta gráfica es SVG: el canvas descansa debajo
+      flujo.marcar(hover || (seleccion ? seleccion.id : null));
+      if (performance.now() - tFlujo > 700) { requestAnimationFrame(bucle); return; }
+      dibujar(); requestAnimationFrame(bucle); return;
     }
-    if (!arrastrando && !seleccion && !hover && performance.now() - ultimoToque > 2500) cam.yaw += 0.0016;
+    for (const c of ["cx", "cy", "S"]) {
+      const dlt = meta[c] - vista[c];
+      vista[c] = Math.abs(dlt) > 0.3 ? vista[c] + dlt * 0.16 : meta[c];
+    }
+    for (const c of ["cx", "cy", "R", "T"]) {
+      const dlt = metaR[c] - vistaR[c];
+      vistaR[c] = Math.abs(dlt) > 0.3 ? vistaR[c] + dlt * 0.16 : metaR[c];
+    }
+    k = radial ? Math.min(1, k + 0.022) : Math.max(0, k - 0.022);
+    km = modo === "molecula" ? Math.min(1, km + 0.03) : Math.max(0, km - 0.03);
+    if ((!k || km === 1) && !arrastrando && (!seleccion || km === 1) && !document.hidden && !hover && performance.now() - ultimoToque > 2500) cam.yaw += 0.0016;
     dibujar();
     requestAnimationFrame(bucle);
   }
 
   // ---------- Interacción: arrastrar para girar, tocar para leer ----------
   function nodoEn(x, y) {
+    if (modo === "lineamientos") return null;
     let mejor = null, mejorZ = -Infinity;
-    for (const d of nodos) {
-      const [nx, ny, nz] = proyectar(d.m, cam, vista);
+    for (const d of km > 0.5 ? [CENTRO, ...nodos] : nodos) {
+      if (km > 0.5 && d.tipo === "tema" && !(seleccion && seleccion.n === d.n)) continue;
+      const [nx, ny, nz] = posNodo(d);
       if (Math.hypot(nx - x, ny - y) < radioToque(d) && nz > mejorZ) { mejor = d; mejorZ = nz; }
     }
     return mejor;
@@ -297,10 +520,11 @@
     canvas.setPointerCapture(ev.pointerId);
   });
   canvas.addEventListener("pointermove", (ev) => {
+    if (modo === "lineamientos") return;
     if (inicio) {
       const dx = ev.clientX - inicio.x, dy = ev.clientY - inicio.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) { inicio.movio = true; arrastrando = true; }
-      if (inicio.movio) {
+      if (inicio.movio && !radial) {
         cam.yaw = inicio.yaw + dx * 0.008;
         if (ev.pointerType !== "touch") cam.pitch = Math.max(-0.2, Math.min(1.3, inicio.pitch + dy * 0.006));
         ultimoToque = performance.now();
@@ -308,7 +532,7 @@
       return;
     }
     const d = nodoEn(...local(ev));
-    canvas.style.cursor = d ? "pointer" : "grab";
+    canvas.style.cursor = d ? "pointer" : radial ? "default" : "grab";
     hover = d ? d.id : null;
   });
   canvas.addEventListener("pointerup", (ev) => {
@@ -319,12 +543,53 @@
     inicio = null; arrastrando = false; ultimoToque = performance.now();
   });
   canvas.addEventListener("pointerleave", () => { if (!inicio) hover = null; });
-  addEventListener("resize", () => { medir(); vista = { ...meta }; });
+  addEventListener("resize", () => { medir(); vista = { ...meta }; vistaR = { ...metaR }; });
 
   document.getElementById("ver-cruces").addEventListener("change", (ev) => {
     verCruces = ev.target.checked;
     if (seleccion) seleccionar(seleccion.id);
   });
+
+  // ---------- Cubo 3D o mapa radial 2D (solo en la versión clara) ----------
+  let pedido = "cubo";
+  const ayudaCubo = document.getElementById("ayuda").textContent;
+  const AYUDAS = { cubo: ayudaCubo, radial: "Toca una dimensión o una variable para leerla", molecula: "Arrastra para girar · toca el núcleo o un átomo para leerlo", lineamientos: "Toca un lineamiento, una variable o una dimensión para seguir sus hilos" };
+  const cajaFlujo = document.getElementById("flujo");
+  const armarFlujo = () => {
+    flujo = NP_flujo({ caja: cajaFlujo, nodos, temasDe, lineamientos: LINS, ejes: NP_EJES, colEjes: EJE_C, colDim: COLORES, tinta: TEMA.tinta,
+      alTocar: (id) => seleccionar(seleccion && seleccion.id === id ? null : id), alPasar: (id) => { hover = id; } });
+  };
+  const cargarMolecula = async () => {
+    const { crear } = await import("./molecula.js?v=37");
+    const dims = nodos.filter((d) => d.tipo === "nucleo");
+    molecula = crear({
+      polos: molPolos.map((pos, i) => ({ pos, color: EJE_C[i] })), rPolo: M_POLO, rDim: M_DIM, rVar: M_VAR,
+      dims: dims.map((d) => ({ id: d.id, pos: d.mol, color: COLORES[d.n], vars: temasDe[d.n].map((t) => ({ pos: t.mol })) })),
+      cruces: links.filter((l) => l.tipo === "cruce" && porId[l.source].tipo === "nucleo" && porId[l.target].tipo === "nucleo").map((l) => [porId[l.source].mol, porId[l.target].mol]),
+    });
+  };
+  document.querySelectorAll(".vistas button").forEach((b, _, todos) => b.addEventListener("click", async () => {
+    const ayuda = document.getElementById("ayuda");
+    ayuda.style.opacity = "";
+    pedido = b.dataset.vista;
+    if (pedido === "molecula" && !molecula) {
+      ayuda.textContent = "Cargando la molécula…";
+      try { await cargarMolecula(); } catch (err) { console.error(err); ayuda.textContent = "No se pudo cargar la molécula. Revisa la conexión e intenta de nuevo."; return; }
+      if (pedido !== "molecula") return; // ya eligió otra gráfica mientras cargaba
+    }
+    modo = pedido;
+    radial = modo === "radial";
+    heroe.dataset.modo = modo;
+    if (seleccion === CENTRO || (seleccion && seleccion.tipo === "lineamiento" && modo !== "lineamientos")) seleccionar(null);
+    if (modo === "lineamientos") { if (!flujo) armarFlujo(); tFlujo = performance.now(); flujo.encuadrar(W, H, panelAbierto, true); }
+    cajaFlujo.inert = modo !== "lineamientos";
+    todos.forEach((o) => o.setAttribute("aria-pressed", o === b));
+    ayuda.textContent = AYUDAS[modo];
+    ayuda.style.opacity = "";
+    hover = null;
+    if (seleccion) llenarPanel(seleccion);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { k = radial ? 1 : 0; km = modo === "molecula" ? 1 : 0; }
+  }));
 
   // ---------- Pertenencia en barras ----------
   const barras = (m) => `<span class="pert">${NP_EJES.map((nombre, i) =>
@@ -343,7 +608,7 @@
     const o = porId[v.id];
     const b = document.createElement("button");
     b.className = "conex";
-    b.innerHTML = `<span class="conex-nombre"><span class="punto" style="background:${COLORES[o.n]}"></span>${o.tipo === "nucleo" ? o.n + ". " : o.num + " · "}${o.titulo}</span>` +
+    b.innerHTML = `<span class="conex-nombre"><span class="punto" style="background:${COLORES[o.n] || TEMA.tinta}"></span>${o.tipo === "nucleo" ? o.n + ". " : o.num + " · "}${o.titulo}</span>` +
       (v.link.por ? `<span class="conex-por">${v.link.por}</span>` : "");
     b.addEventListener("click", () => seleccionar(o.id));
     return b;
@@ -357,14 +622,39 @@
     lista.forEach((v) => pConex.appendChild(boton(v)));
   }
   function llenarPanel(d) {
+    if (d === CENTRO) {
+      pTipo.textContent = "Núcleo";
+      panel.style.setProperty("--acento", TEMA.tinta);
+      pTitulo.textContent = d.titulo; pTexto.textContent = d.texto; pConex.innerHTML = "";
+      grupo("De él parten cinco dimensiones", vecinos[d.id]);
+      panel.hidden = false; panel.scrollTop = 0;
+      return;
+    }
+    if (d.tipo === "lineamiento") {
+      pTipo.textContent = "Lineamiento " + d.num;
+      panel.style.setProperty("--acento", TEMA.tinta);
+      pTitulo.textContent = d.largo || d.titulo; pTexto.textContent = d.texto; pConex.innerHTML = "";
+      grupo("Variables que orienta", vecinos[d.id]);
+      panel.hidden = false; panel.scrollTop = 0;
+      return;
+    }
     pTipo.textContent = d.tipo === "nucleo" ? "Dimensión " + d.n : "Variable " + d.num + " · Dimensión " + d.n;
     pTipo.style.color = COLORES[d.n];
     panel.style.setProperty("--acento", COLORES[d.n]);
     pTitulo.textContent = d.titulo;
-    pTexto.textContent = d.texto;
+    pTexto.textContent = (modo === "molecula" && CENTRO.dimensiones[d.id] ? CENTRO.dimensiones[d.id] + "\n\n" : "") + d.texto;
     pConex.innerHTML = `<p class="conex-titulo">Pertenencia</p>${barras(d.m)}`;
     const vs = vecinos[d.id];
     const est = vs.filter((v) => v.link.tipo === "estructura");
+    if (modo === "lineamientos" && d.tipo === "tema") {
+      const ls = vs.filter((v) => v.link.tipo === "lineamiento");
+      if (ls.length) grupo("Lineamientos que la orientan", ls);
+      else pConex.insertAdjacentHTML("beforeend", `<p class="conex-titulo">Lineamientos que la orientan</p><p class="sin-lin">Ninguno de los nueve lineamientos la aborda de manera directa.</p>`);
+    }
+    if (modo === "lineamientos" && d.tipo === "nucleo") {
+      const ids = [...new Set(temasDe[d.n].flatMap((t) => vecinos[t.id]).filter((v) => v.link.tipo === "lineamiento").map((v) => v.id))].sort();
+      grupo("Lineamientos que la orientan", ids.map((id) => ({ id, link: {} })));
+    }
     grupo("Variables", d.tipo === "nucleo" ? est : []);
     grupo("Se conecta con", verCruces ? vs.filter((v) => v.link.tipo === "cruce") : []);
     grupo("Pertenece a", d.tipo === "tema" ? est : []);
@@ -409,7 +699,7 @@
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const S = Math.min((w * 0.72) / Math.max(x1 - x0, 0.05), (h * 0.66) / Math.max(y1 - y0, 0.05));
     const v = { cx: w / 2 - ((x0 + x1) / 2) * S, cy: h / 2 - ((y0 + y1) / 2) * S, S };
-    c.globalCompositeOperation = "lighter";
+    c.globalCompositeOperation = TEMA.mezcla;
     const esc = Math.max(0.8, Math.min(1.6, S / 700));
     for (const g of granosDe[n]) {
       const [x, y, z, f] = proyectar(g.p, CAM_MINI, v);
@@ -484,6 +774,14 @@
       h += `<li><b>${nom(a)} ↔ ${nom(b)}.</b> ${esc(l.por)}</li>`;
     });
     h += `</ul></div>`;
+    if (window.NP_TEMA) { // versión clara: los lineamientos y las variables que orientan
+      h += `<div class="anexo-rel"><h3>Lineamientos de IA y variables que orientan</h3></div>`;
+      LINS.forEach((l) => {
+        h += `<div class="anexo-var" style="--c:${TEMA.tinta}"><h4>${l.num} · ${esc(l.largo || l.titulo)}</h4><p>${esc(l.texto)}</p><p class="anexo-pert">Orienta: ${vecinos[l.id].map((v) => porId[v.id].num + " " + esc(porId[v.id].titulo)).join(" · ")}</p></div>`;
+      });
+      const libres = nodos.filter((d) => d.tipo === "tema" && !vecinos[d.id].some((v) => v.link.tipo === "lineamiento"));
+      h += `<div class="anexo-var" style="--c:#FF6A1F"><h4>Variables sin lineamiento directo</h4><p>${libres.map((d) => d.num + " " + esc(d.titulo)).join(" · ")}</p></div>`;
+    }
     anexo.innerHTML = h;
   }
   armarAnexo();
@@ -492,8 +790,10 @@
   function fotoGrafo() {
     if (seleccion) seleccionar(null);
     hover = null;
-    vista = { ...meta };
+    if (modo === "lineamientos") { flujo.marcar(null); flujo.encuadrar(W, H, false, true); return; } // ya es vectorial
+    vista = { ...meta }; vistaR = { ...metaR }; k = radial ? 1 : 0; km = modo === "molecula" ? 1 : 0;
     dibujar();
+    if (km) pintarMolecula(1, true);
     const c = document.createElement("canvas");
     c.width = canvas.width; c.height = canvas.height;
     const g = c.getContext("2d");
@@ -509,20 +809,40 @@
       return lineas;
     };
     g.font = `600 ${movil() ? 10 : 12}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-    g.fillStyle = "#f2f2f0";
+    g.fillStyle = TEMA.tinta;
     nodos.filter((d) => d.tipo === "nucleo").forEach((d) => {
-      const [x, y] = proyectar(d.m, cam, vista);
-      envolver(d.titulo, movil() ? 92 : 140).forEach((ln, i) => g.fillText(ln, x, y + radioToque(d) * 0.9 + i * 14));
+      const [x, y] = posNodo(d);
+      const ls = envolver(d.titulo, movil() ? 92 : radial ? 110 : 140), rt = radioToque(d);
+      const y0 = !km ? y + rt * 0.8 : y < vMol().cy - 12 ? y - rt - 5 - ls.length * 14 : y + rt + 5;
+      ls.forEach((ln, i) => g.fillText(ln, x, y0 + i * 14));
     });
+    if (radial) {
+      g.font = `${movil() ? 9 : 10.5}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      g.textBaseline = "middle";
+      nodos.filter((d) => d.tipo === "tema").forEach((d) => {
+        const [x, y] = posNodo(d);
+        if (movil()) { const [dx, dy] = polar(d.a, 14); g.textAlign = "center"; g.fillText(d.num, x + dx, y + dy); return; }
+        const izq = Math.abs(d.a) > Math.PI / 2, ls = envolver(d.num + " " + d.titulo, 140);
+        g.save(); g.translate(x, y); g.rotate(d.a + (izq ? Math.PI : 0)); g.textAlign = izq ? "right" : "left";
+        ls.forEach((ln, i) => g.fillText(ln, izq ? -14 : 14, (i - (ls.length - 1) / 2) * 12));
+        g.restore();
+      });
+      g.textAlign = "center";
+    }
     g.font = `700 12px "Helvetica Neue", Helvetica, Arial, sans-serif`;
     g.textBaseline = "middle";
     NP_EJES.forEach((nombre, i) => {
       const p = [0, 0, 0]; p[i] = 1.2;
-      let [x, y] = proyectar(p, cam, vista);
+      let [x, y] = mezclar(proyectar(p, cam, vista), polar(POLOS[i], R_POLO));
+      if (km) {
+        const q = enMol(molPolos[i].map((v) => v * 1.5));
+        if (q[2] < -0.12) return;
+        [x, y] = q; g.shadowColor = "transparent"; g.font = `700 ${movil() ? 7.5 : 11}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      }
       const t = nombre.toUpperCase().split("").join(String.fromCharCode(8202));
       const m = g.measureText(t).width / 2 + 10;
       x = Math.max(m, Math.min(W - m, x));
-      g.fillStyle = NP_EJES_COLOR[i];
+      g.fillStyle = km ? "#ffffff" : NP_EJES_COLOR[i];
       g.fillText(t, x, y);
     });
     document.getElementById("grafo-img").src = c.toDataURL("image/png");
@@ -542,6 +862,6 @@
     .observe(heroe);
 
   medir();
-  vista = { ...meta };
+  vista = { ...meta }; vistaR = { ...metaR };
   requestAnimationFrame(bucle);
 })();

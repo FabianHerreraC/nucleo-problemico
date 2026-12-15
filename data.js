@@ -193,3 +193,24 @@ window.NP_LINKS = (function () {
   cruce("t25", "t01", "La concentración de infraestructura computacional intensifica la extracción de recursos finitos.");
   return L;
 })();
+
+// Núcleo de la molécula: el modelo Biopsicosocial y Cultural, y qué hace cada dimensión enlazada a él.
+window.NP_MODELO = {
+  id: "centro", tipo: "centro", titulo: "Modelo Biopsicosocial y Cultural",
+  texto: "Concibe a la persona como una unidad compleja, biológica, psíquicosocial y cultural, orientada por la cultura de la vida, su calidad y su sentido, y fundamentada en la perspectiva de la Bioética.\n\nEste modelo es el núcleo estable del que depende la coherencia del conjunto. No funciona como un marco declarativo externo, sino como el principio que determina qué se entiende por conocimiento válido, por desarrollo tecnológico pertinente y por bienestar.",
+  dimensiones: {
+    d1: "Indaga cómo se construyen el criterio y el juicio profesional cuando el conocimiento se media por sistemas algorítmicos.",
+    d2: "Examina la autonomía, la autoría, la responsabilidad y la interacción humano-máquina.",
+    d3: "Exige que las soluciones respondan con equidad e inclusión a realidades sociales, culturales y ambientales específicas.",
+    d4: "Atiende la protección de los datos, la transparencia y la trazabilidad algorítmica y la garantía de los derechos fundamentales.",
+    d5: "Reconoce la huella energética y material de la IA, incluida la inteligencia artificial encarnada.",
+  },
+};
+
+// Página clara (index.html?claro): el mismo contenido con los colores de seis-especies.vercel.app
+if (window.document && document.documentElement.classList.contains("claro")) {
+  window.NP_TEMA = { fondo: "#ffffff", tinta: "#00230C", grano: "#00230C", grano2: "#2f4a38", mezcla: "multiply" };
+  window.NP_EJES_COLOR = ["#00A838", "#00230C", "#E85D10"];
+  const claros = ["#FF6A1F", "#A8360B", "#F59245", "#00A838", "#00230C"];
+  window.NP_NUCLEOS.forEach((x, i) => (x.color = claros[i]));
+}
