@@ -42,7 +42,7 @@
       const g = Math.hypot(gx, gy, gz);
       granos.push({
         p: [d.m[0] + gx * sigma, d.m[1] + gy * sigma, d.m[2] + gz * sigma],
-        id: d.id, n: d.n, o: [gx, gy], s: 0.7 + rnd() * 1.1,
+        id: d.id, n: d.n, o: [gx, gy, gz], s: 0.7 + rnd() * 1.1,
         al: Math.max(0.06, (esN ? 0.75 : 0.65) - g * 0.17), fill: esN ? BLANCO : GRIS,
       });
     }
@@ -137,11 +137,75 @@
       t.mol = d.mol.map((x, q) => x + 0.95 * (u[q] * Math.cos(ang) + Math.sin(ang) * (e1[q] * Math.cos(az) + e2[q] * Math.sin(az))));
     });
   });
+  // ---------- Esfera 3D ----------
+  // El mapa radial con volumen: los tres ejes al centro (siempre de frente), las dimensiones a media
+  // altura y las 33 variables repartidas sobre la superficie, cada grupo junto a su dimensión.
+  const R_DIM3 = 0.56;
+  (function ubicarEsfera() {
+    const dims = nodos.filter((d) => d.tipo === "nucleo"), vs = nodos.filter((d) => d.tipo === "tema");
+    vs.forEach((t) => (t.esf = norma(t.mol)));
+    for (let it = 0; it < 500; it++) {
+      const iman = Object.fromEntries(dims.map((d) => [d.n, norma(temasDe[d.n].reduce((s, t) => s.map((x, q) => x + t.esf[q]), [0, 0, 0]))]));
+      const paso = 0.03 * (1 - it / 520);
+      const nuevos = vs.map((t) => {
+        const fz = iman[t.n].map((x) => x * 1.1);
+        for (const o of vs) {
+          if (o === t) continue;
+          const dl = t.esf.map((x, q) => x - o.esf[q]), d2 = dl[0] ** 2 + dl[1] ** 2 + dl[2] ** 2 + 0.002, w = (o.n === t.n ? 0.16 : 0.24) / d2;
+          for (let q = 0; q < 3; q++) fz[q] += dl[q] * w;
+        }
+        return norma(t.esf.map((x, q) => x + fz[q] * paso));
+      });
+      vs.forEach((t, i) => (t.esf = nuevos[i]));
+    }
+    dims.forEach((d) => (d.esf = norma(temasDe[d.n].reduce((s, t) => s.map((x, q) => x + t.esf[q]), [0, 0, 0])).map((x) => x * R_DIM3)));
+    links.forEach((l) => {
+      const a = porId[l.source].esf, b = porId[l.target].esf;
+      l.ce = l.tipo === "estructura" ? norma(a.map((x, q) => x + b[q] * 0.5)).map((x) => x * 0.84) : a.map((x, q) => (x + b[q]) * 0.26);
+    });
+  })();
+  let ke = 0, giroA = null; // ke: 0 = otra gráfica, 1 = esfera; giroA: a dónde gira para mostrar lo elegido
+  const vEsf = () => ({ cx: vistaR.cx, cy: vistaR.cy, esc: vistaR.T * (movil() ? 0.84 : 0.83) });
+  const enEsf = (p) => enMol(p, vEsf());
+  const poloEsf = (i) => { const v = vEsf(), q = polar(POLOS[i], 0.15); return [v.cx + q[0] * v.esc, v.cy + q[1] * v.esc, 0, 1]; };
+  const aEsfera = (a, b) => { const e = suave(ke); return a.map((x, i) => x + (b[i] - x) * e); };
+  function dibujarEsfera(e) {
+    const v = vEsf();
+    // superficie: paralelos y meridianos punteados, más tenues por detrás
+    const [bx, by] = [v.cx, v.cy], borde = v.esc * 1.025;
+    const som = ctx.createRadialGradient(bx - borde * 0.35, by - borde * 0.4, borde * 0.2, bx, by, borde);
+    som.addColorStop(0, `rgba(${rgb(TEMA.tinta).join(",")},0)`); som.addColorStop(0.75, `rgba(${rgb(TEMA.tinta).join(",")},.025)`); som.addColorStop(1, `rgba(${rgb(TEMA.tinta).join(",")},.1)`);
+    ctx.globalAlpha = e; ctx.fillStyle = som;
+    ctx.beginPath(); ctx.arc(bx, by, borde, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = TEMA.tinta;
+    const punto = (p) => { const [x, y, z] = enEsf(p); ctx.globalAlpha = e * (z > 0 ? 0.2 + z * 0.14 : 0.08); ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2); };
+    for (const la of [-60, -30, 0, 30, 60]) {
+      const a = (la * Math.PI) / 180, c = Math.cos(a), n = Math.round((v.esc * c * Math.PI * 2) / 8);
+      for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2; punto([Math.cos(t) * c, Math.sin(a), Math.sin(t) * c]); }
+    }
+    for (let m = 0; m < 6; m++) {
+      const lo = (m * Math.PI) / 6, n = Math.round((v.esc * Math.PI * 2) / 8);
+      for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2; punto([Math.cos(t) * Math.cos(lo), Math.sin(t), Math.cos(t) * Math.sin(lo)]); }
+    }
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = poloEsf(i), col = rgb(EJE_C[i]).join(","), rad = v.esc * 0.3;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, `rgba(${col},.4)`); g.addColorStop(0.55, `rgba(${col},.17)`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.globalAlpha = e; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const d of nodos) {
+      if (d.tipo !== "nucleo") continue;
+      const vivo = !seleccion || resaltados.has(d.id), b = enEsf(d.esf), q = enEsf(d.esf.map((x) => x * 0.55));
+      d.m.forEach((m, i) => puntosCurva(ctx, poloEsf(i), q, b, EJE_C[i], EJE_C[i], e * (vivo ? (0.15 + m * 0.75) * profundidad(b[2]) : 0.06), 5.5 - m * 2.5, 0.8 + m * 1.9));
+    }
+    ctx.globalAlpha = 1;
+  }
   const CENTRO = NP_MODELO;
   let molecula = null, km = 0; // km: 0 = cubo o radial, 1 = molécula
   const vMol = () => ({ cx: vistaR.cx, cy: vistaR.cy, esc: vistaR.T / 3 });
-  function enMol(p) {
-    const v = vMol(), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  function enMol(p, v = vMol()) {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const x = p[0] * cy + p[2] * sy, z1 = -p[0] * sy + p[2] * cy, y = p[1] * cp - z1 * sp, z = p[1] * sp + z1 * cp;
     const dist = H / 2 / (v.esc * Math.tan(Math.PI / 12)), f = dist / (dist - z);
     return [v.cx + x * f * v.esc, v.cy - y * f * v.esc, z, f];
@@ -150,7 +214,9 @@
   function posNodo(d) {
     if (d === CENTRO) return enMol([0, 0, 0]);
     if (km === 1) return enMol(d.mol);
-    const p = mezclar(proyectar(d.m, cam, vista), d.r);
+    if (ke === 1 && !km) return enEsf(d.esf);
+    let p = mezclar(proyectar(d.m, cam, vista), d.r);
+    if (ke) p = aEsfera(p, enEsf(d.esf));
     return km ? fundir(p, enMol(d.mol)) : p;
   }
   const vecinos = {};
@@ -302,16 +368,17 @@
     ctx.fillStyle = FONDO;
     ctx.fillRect(0, 0, W, H);
     if (km === 1) { pintarMolecula(1); pintarEtiquetas(); return; }
-    const e = suave(k);
-    if (e < 1) {
+    const e = suave(k), es = suave(ke);
+    if (e < 1 && es < 1) {
       dibujarEjes(ctx, vista, cam);
-      if (e) { ctx.globalAlpha = e; ctx.fillStyle = FONDO; ctx.fillRect(0, 0, W, H); }
+      if (e || es) { ctx.globalAlpha = 1 - (1 - e) * (1 - es); ctx.fillStyle = FONDO; ctx.fillRect(0, 0, W, H); }
     }
-    if (e) dibujarCentro(e);
+    if (e && es < 1) dibujarCentro(e * (1 - es));
+    if (es) dibujarEsfera(es);
 
     // Sombra de cada dimensión sobre el piso (bio × cultural): una plomada punteada
     for (const d of nodos) {
-      if (e > 0 || d.tipo !== "nucleo") continue;
+      if (e > 0 || es > 0 || d.tipo !== "nucleo") continue;
       if (seleccion && !resaltados.has(d.id)) continue;
       const [x1, y1] = proyectar(d.m, cam, vista);
       const [x2, y2] = proyectar([d.m[0], 0, d.m[2]], cam, vista);
@@ -340,6 +407,18 @@
         }
         [x, y, z, f] = mezclar([x, y, z, f], q);
       }
+      if (ke) {
+        let q;
+        if (g.l) {
+          const u = 1 - g.t, a = porId[g.l.source].esf, b = porId[g.l.target].esf, w = 0.03 * Math.sin(Math.PI * g.t);
+          q = a.map((v, i) => u * u * v + 2 * u * g.t * g.l.ce[i] + g.t * g.t * b[i]);
+          q[0] += (g.s - 1) * w; q[1] += (g.al - 0.23) * 4 * w;
+        } else {
+          const d = porId[g.id], sg = d.tipo === "nucleo" ? 0.042 : 0.019;
+          q = d.esf.map((v, i) => v + g.o[i] * sg);
+        }
+        [x, y, z, f] = aEsfera([x, y, z, f], enEsf(q));
+      }
       const vivo = !seleccion || resaltados.has(g.id);
       const al = g.al * 0.5 * profundidad(z) * (vivo ? 1 : 0.1);
       if (al < 0.015) continue;
@@ -357,9 +436,12 @@
       if (seleccion && !activa) continue;
       const [x1, y1, z1] = posNodo(s), [x2, y2, z2] = posNodo(t);
       const prof = profundidad((z1 + z2) / 2);
-      if (k) {
-        const q = mezclar([(x1 + x2) / 2, (y1 + y2) / 2, 0, 1], l.c), est = l.tipo === "estructura";
-        puntosCurva(ctx, [x1, y1], q, [x2, y2], COLORES[s.n], COLORES[t.n], activa ? 1 : est ? 0.85 : 0.5, est || activa ? 2.8 : 4.2, activa ? 2 : est ? 1.7 : 1.3);
+      if (k || ke) {
+        let q = mezclar([(x1 + x2) / 2, (y1 + y2) / 2, 0, 1], l.c);
+        if (ke) q = aEsfera(q, enEsf(l.ce));
+        const luz = 1 - suave(ke) * (1 - Math.min(1, prof)); // lo de atrás, más tenue
+        const est = l.tipo === "estructura";
+        puntosCurva(ctx, [x1, y1], q, [x2, y2], COLORES[s.n], COLORES[t.n], (activa ? 1 : est ? 0.85 : 0.5) * luz, est || activa ? 2.8 : 4.2, activa ? 2 : est ? 1.7 : 1.3);
         continue;
       }
       if (l.tipo === "estructura") puntos(ctx, x1, y1, x2, y2, COLORES[s.n], COLORES[t.n], (activa ? 1 : 0.85) * prof, 2.8, activa ? 2 : 1.7);
@@ -392,7 +474,7 @@
     ctx.globalAlpha = 1;
   }
 
-  const radioToque = (d) => (km > 0.5 ? vMol().esc * posNodo(d)[3] * (d === CENTRO ? 1.1 : d.tipo === "nucleo" ? M_DIM : 0.17) : k > 0.5 ? (d.tipo === "nucleo" ? Math.max(15, vistaR.R * 0.09) : Math.max(8, vistaR.R * 0.045)) : d.tipo === "nucleo" ? Math.max(14, vista.S * 0.045) : Math.max(10, vista.S * 0.028));
+  const radioToque = (d) => (km > 0.5 ? vMol().esc * posNodo(d)[3] * (d === CENTRO ? 1.1 : d.tipo === "nucleo" ? M_DIM : 0.17) : ke > 0.5 ? (d.tipo === "nucleo" ? Math.max(15, vEsf().esc * 0.085) : Math.max(9, vEsf().esc * 0.04)) * posNodo(d)[3] : k > 0.5 ? (d.tipo === "nucleo" ? Math.max(15, vistaR.R * 0.09) : Math.max(8, vistaR.R * 0.045)) : d.tipo === "nucleo" ? Math.max(14, vista.S * 0.045) : Math.max(10, vista.S * 0.028));
 
   // ---------- Etiquetas HTML ----------
   const capa = document.getElementById("etiquetas");
@@ -450,10 +532,48 @@
       : `translate(${x}px, ${y + radioToque(d) * (dim ? 1 : 0.8) + 4}px) translate(-50%, 0)`;
   }
 
+  // En la esfera se leen los nombres del lado visible; si dos se pisan, queda el que está más adelante
+  const anchoEt = new Map();
+  function etiquetasEsfera() {
+    const v = vEsf();
+    const puestos = NP_EJES.map((_, i) => { const [x, y] = poloEsf(i), a = movil() ? 24 : 46; return [x - a, y - 8, x + a, y + 8]; }); // los ejes mandan en el centro
+    const orden = etiquetas.map((o) => {
+      const [x, y, z, f] = posNodo(o.d), dim = o.d.tipo === "nucleo";
+      const vivo = !seleccion || resaltados.has(o.d.id), foco = o.d.id === hover || (!!seleccion && seleccion.id === o.d.id);
+      return { ...o, x, y, z, f, dim, vivo, foco, p: (foco ? 9 : 0) + (dim ? 5 : 0) + (seleccion && vivo ? 3 : 0) + z + (o.e.dataset.visto ? 0.25 : 0) };
+    }).sort((a, b) => b.p - a.p);
+    for (const { d, e, x, y, z, f, dim, vivo, foco } of orden) {
+      const clave = d.id + (W > 760);
+      if (!anchoEt.has(clave)) anchoEt.set(clave, [e.offsetWidth, e.offsetHeight]);
+      const [w, h] = anchoEt.get(clave);
+      const lado = dim ? 0 : Math.max(-1, Math.min(1, (x - v.cx) / (v.esc * 0.35))); // del centro hacia afuera, sin saltos
+      const ex = x + lado * 15 * f - w / 2 + (lado * w) / 2, ey = y + (dim ? radioToque(d) * 0.75 : (1 - lado * lado) * (h / 2 + 14) - h / 2);
+      const caja = [ex - 2, ey - 1, ex + w + 2, ey + h + 1];
+      const choca = puestos.some((q) => caja[0] < q[2] && caja[2] > q[0] && caja[1] < q[3] && caja[3] > q[1]);
+      const ver = foco || (vivo && !choca && (dim ? z > -0.4 || !!seleccion : z > -0.12 || !!seleccion));
+      if (ver) puestos.push(caja);
+      e.dataset.visto = ver ? "1" : "";
+      e.caja = ver ? caja : null;
+      e.classList.remove("oculta", "tenue");
+      e.classList.toggle("fuerte", foco || (!!seleccion && vivo));
+      e.style.opacity = !ver ? 0 : foco || seleccion ? 1 : dim ? Math.max(0.45, Math.min(1, 0.8 + z)) : Math.max(0, Math.min(1, 0.45 + z * 1.3));
+      e.style.zIndex = String(Math.round((z + 2) * 100) + (dim ? 300 : 0) + (foco ? 900 : 0));
+      e.style.textAlign = lado > 0.6 ? "left" : lado < -0.6 ? "right" : "center";
+      e.style.transform = `translate(${ex}px, ${ey}px)`;
+    }
+  }
+
   function pintarEtiquetas() {
-    capa.classList.toggle("radial", k > 0.5 && km <= 0.5);
+    const esfera = ke > 0.5 && km <= 0.5;
+    if (capa.classList.contains("esfera") !== esfera) { // al entrar o salir, se limpian sus estilos
+      capa.classList.toggle("esfera", esfera);
+      anchoEt.clear();
+      etiquetas.forEach(({ e }) => { e.style.opacity = ""; e.style.textAlign = ""; e.caja = null; });
+    }
+    capa.classList.toggle("radial", k > 0.5 && km <= 0.5 && !esfera);
     capa.classList.toggle("molecula", km > 0.5);
-    for (const { d, e } of etiquetas) {
+    if (esfera) etiquetasEsfera();
+    else for (const { d, e } of etiquetas) {
       const [x, y, z] = posNodo(d);
       if (km > 0.5) { etiquetaMolecula(d, e, x, y, z); continue; }
       if (k > 0.5) { etiquetaRadial(d, e, x, y); continue; }
@@ -471,6 +591,7 @@
     }
     for (const { e, p, q, i } of etEjes) {
       let [x, y, z] = mezclar(proyectar(p, cam, vista), q);
+      if (ke) [x, y, z] = aEsfera([x, y, z, 1], poloEsf(i));
       if (km) [x, y, z] = fundir([x, y, z, 1], enMol(molPolos[i].map((v) => v * 1.5)));
       e.classList.toggle("oculta", km > 0.5 && z < -0.12); // detrás del núcleo no se lee
       const m = e.offsetWidth / 2 + 10; // el nombre del eje nunca se sale de la pantalla
@@ -497,6 +618,13 @@
     }
     k = radial ? Math.min(1, k + 0.022) : Math.max(0, k - 0.022);
     km = modo === "molecula" ? Math.min(1, km + 0.03) : Math.max(0, km - 0.03);
+    ke = modo === "esfera" ? Math.min(1, ke + 0.022) : Math.max(0, ke - 0.022);
+    if (modo === "esfera" && giroA && !arrastrando) { // lo elegido pasa al frente
+      const dy = Math.atan2(Math.sin(giroA[0] - cam.yaw), Math.cos(giroA[0] - cam.yaw)), dp = giroA[1] - cam.pitch;
+      cam.yaw += dy * 0.08; cam.pitch += dp * 0.08;
+      if (Math.abs(dy) + Math.abs(dp) < 0.004) giroA = null;
+    }
+    if (modo !== "esfera") { giroA = null; if (cam.pitch < -0.2) cam.pitch += (-0.18 - cam.pitch) * 0.08; }
     if ((!k || km === 1) && !arrastrando && (!seleccion || km === 1) && !document.hidden && !hover && performance.now() - ultimoToque > 2500) cam.yaw += 0.0016;
     dibujar();
     requestAnimationFrame(bucle);
@@ -509,7 +637,12 @@
     for (const d of km > 0.5 ? [CENTRO, ...nodos] : nodos) {
       if (km > 0.5 && d.tipo === "tema" && !(seleccion && seleccion.n === d.n)) continue;
       const [nx, ny, nz] = posNodo(d);
+      if (ke > 0.5 && d.tipo === "tema" && nz < -0.12 && !(seleccion && resaltados.has(d.id))) continue; // está detrás
       if (Math.hypot(nx - x, ny - y) < radioToque(d) && nz > mejorZ) { mejor = d; mejorZ = nz; }
+    }
+    if (!mejor && ke > 0.5) for (const { d, e } of etiquetas) { // en la esfera también se toca el nombre
+      const q = e.caja;
+      if (q && x > q[0] && x < q[2] && y > q[1] && y < q[3]) return d;
     }
     return mejor;
   }
@@ -526,7 +659,8 @@
       if (Math.abs(dx) + Math.abs(dy) > 4) { inicio.movio = true; arrastrando = true; }
       if (inicio.movio && !radial) {
         cam.yaw = inicio.yaw + dx * 0.008;
-        if (ev.pointerType !== "touch") cam.pitch = Math.max(-0.2, Math.min(1.3, inicio.pitch + dy * 0.006));
+        if (ev.pointerType !== "touch") cam.pitch = Math.max(modo === "esfera" ? -1.3 : -0.2, Math.min(1.3, inicio.pitch + dy * 0.006));
+        giroA = null;
         ultimoToque = performance.now();
       }
       return;
@@ -553,14 +687,14 @@
   // ---------- Cubo 3D o mapa radial 2D (solo en la versión clara) ----------
   let pedido = "cubo";
   const ayudaCubo = document.getElementById("ayuda").textContent;
-  const AYUDAS = { cubo: ayudaCubo, radial: "Toca una dimensión o una variable para leerla", molecula: "Arrastra para girar · toca el núcleo o un átomo para leerlo", lineamientos: "Toca un lineamiento, una variable o una dimensión para seguir sus hilos" };
+  const AYUDAS = { cubo: ayudaCubo, radial: "Toca una dimensión o una variable para leerla", esfera: "Arrastra para girar · toca una dimensión o una variable para traerla al frente", molecula: "Arrastra para girar · toca el núcleo o un átomo para leerlo", lineamientos: "Toca un lineamiento, una variable o una dimensión para seguir sus hilos" };
   const cajaFlujo = document.getElementById("flujo");
   const armarFlujo = () => {
     flujo = NP_flujo({ caja: cajaFlujo, nodos, temasDe, lineamientos: LINS, ejes: NP_EJES, colEjes: EJE_C, colDim: COLORES, tinta: TEMA.tinta,
       alTocar: (id) => seleccionar(seleccion && seleccion.id === id ? null : id), alPasar: (id) => { hover = id; } });
   };
   const cargarMolecula = async () => {
-    const { crear } = await import("./molecula.js?v=37");
+    const { crear } = await import("./molecula.js?v=40");
     const dims = nodos.filter((d) => d.tipo === "nucleo");
     molecula = crear({
       polos: molPolos.map((pos, i) => ({ pos, color: EJE_C[i] })), rPolo: M_POLO, rDim: M_DIM, rVar: M_VAR,
@@ -587,8 +721,8 @@
     ayuda.textContent = AYUDAS[modo];
     ayuda.style.opacity = "";
     hover = null;
-    if (seleccion) llenarPanel(seleccion);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { k = radial ? 1 : 0; km = modo === "molecula" ? 1 : 0; }
+    if (seleccion) { llenarPanel(seleccion); traerAlFrente(seleccion); }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { k = radial ? 1 : 0; km = modo === "molecula" ? 1 : 0; ke = modo === "esfera" ? 1 : 0; }
   }));
 
   // ---------- Pertenencia en barras ----------
@@ -662,6 +796,12 @@
     panel.scrollTop = 0;
   }
 
+  function traerAlFrente(d) {
+    if (modo !== "esfera" || !d.esf) return;
+    const [x, y, z] = d.esf;
+    // de tres cuartos y no de frente, para que no tape el centro
+    giroA = [Math.atan2(-x, z) + 0.75, Math.max(-1, Math.min(1, Math.atan2(y, Math.hypot(x, z)) * 0.6))];
+  }
   function seleccionar(id) {
     document.getElementById("ayuda").style.opacity = 0;
     if (!id) {
@@ -672,6 +812,7 @@
       seleccion = d;
       resaltados = new Set([id, ...vecinos[id].filter((v) => verCruces || v.link.tipo !== "cruce").map((v) => v.id)]);
       llenarPanel(d);
+      traerAlFrente(d);
       panelAbierto = true;
     }
     calcularMeta();
@@ -791,7 +932,7 @@
     if (seleccion) seleccionar(null);
     hover = null;
     if (modo === "lineamientos") { flujo.marcar(null); flujo.encuadrar(W, H, false, true); return; } // ya es vectorial
-    vista = { ...meta }; vistaR = { ...metaR }; k = radial ? 1 : 0; km = modo === "molecula" ? 1 : 0;
+    vista = { ...meta }; vistaR = { ...metaR }; k = radial ? 1 : 0; km = modo === "molecula" ? 1 : 0; ke = modo === "esfera" ? 1 : 0;
     dibujar();
     if (km) pintarMolecula(1, true);
     const c = document.createElement("canvas");
@@ -810,12 +951,25 @@
     };
     g.font = `600 ${movil() ? 10 : 12}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
     g.fillStyle = TEMA.tinta;
+    if (ke) etiquetasEsfera();
     nodos.filter((d) => d.tipo === "nucleo").forEach((d) => {
+      if (ke && !etiquetas.find((o) => o.d === d).e.caja) return; // detrás del centro no se lee
       const [x, y] = posNodo(d);
-      const ls = envolver(d.titulo, movil() ? 92 : radial ? 110 : 140), rt = radioToque(d);
+      const ls = envolver(d.titulo, movil() ? 92 : radial || ke ? 110 : 140), rt = radioToque(d);
       const y0 = !km ? y + rt * 0.8 : y < vMol().cy - 12 ? y - rt - 5 - ls.length * 14 : y + rt + 5;
       ls.forEach((ln, i) => g.fillText(ln, x, y0 + i * 14));
     });
+    if (ke) {
+      g.font = `${movil() ? 9 : 10.5}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      etiquetas.forEach(({ d, e }) => {
+        if (d.tipo !== "tema" || !e.caja) return;
+        const [x0, y0, x1] = e.caja, al = e.style.textAlign;
+        g.globalAlpha = Math.max(0.35, +e.style.opacity); g.textAlign = al;
+        const ls = movil() ? [d.num] : envolver(d.num + " " + d.titulo, x1 - x0);
+        ls.forEach((ln, i) => g.fillText(ln, al === "left" ? x0 + 2 : al === "right" ? x1 - 2 : (x0 + x1) / 2, y0 + 1 + i * 12));
+      });
+      g.globalAlpha = 1; g.textAlign = "center";
+    }
     if (radial) {
       g.font = `${movil() ? 9 : 10.5}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
       g.textBaseline = "middle";
@@ -834,6 +988,7 @@
     NP_EJES.forEach((nombre, i) => {
       const p = [0, 0, 0]; p[i] = 1.2;
       let [x, y] = mezclar(proyectar(p, cam, vista), polar(POLOS[i], R_POLO));
+      if (ke) [x, y] = poloEsf(i);
       if (km) {
         const q = enMol(molPolos[i].map((v) => v * 1.5));
         if (q[2] < -0.12) return;

@@ -9,7 +9,7 @@
 // la misma página en dos versiones: la oscura y, con ?claro, la de colores claros
 if (new URLSearchParams(location.search).has("claro")) document.documentElement.classList.add("claro");
 </script>
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 
@@ -29,7 +29,7 @@ if (new URLSearchParams(location.search).has("claro")) document.documentElement.
   </header>
 
   <div class="vistas" role="group" aria-label="Tipo de gráfica">
-    <button type="button" data-vista="cubo" aria-pressed="true">Cubo 3D</button><button type="button" data-vista="radial" aria-pressed="false">Radial 2D</button><button type="button" data-vista="molecula" aria-pressed="false">Molécula 3D</button><button type="button" data-vista="lineamientos" aria-pressed="false">Lineamientos</button>
+    <button type="button" data-vista="cubo" aria-pressed="true">Cubo<span> 3D</span></button><button type="button" data-vista="radial" aria-pressed="false">Radial<span> 2D</span></button><button type="button" data-vista="molecula" aria-pressed="false">Molécula<span> 3D</span></button><button type="button" data-vista="lineamientos" aria-pressed="false">Lineamientos</button><button type="button" data-vista="esfera" aria-pressed="false">Esfera<span> 3D</span></button>
   </div>
 
   <label class="cruces"><input type="checkbox" id="ver-cruces" checked> Mostrar cruces entre temas</label>
@@ -87,9 +87,9 @@ if (document.documentElement.classList.contains("claro")) { puerta.href = "./"; 
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
-<script src="data.js?v=37"></script>
-<script src="lineamientos.js?v=37"></script>
-<script src="flujo.js?v=37"></script>
-<script src="app.js?v=37"></script>
+<script src="data.js?v=40"></script>
+<script src="lineamientos.js?v=40"></script>
+<script src="flujo.js?v=40"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>

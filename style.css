@@ -198,7 +198,7 @@ body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: va
 
 /* Toggle entre el cubo y el mapa radial */
 .claro .vistas { position: absolute; top: 134px; left: 22px; z-index: 8; display: flex; padding: 2px; border: 1px solid rgba(0, 35, 12, .3); border-radius: 999px; background: rgba(255, 255, 255, .9); }
-.vistas button { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 13px; border-radius: 999px; font: 600 12px/1.25 var(--fuente); letter-spacing: .02em; color: var(--tenue); transition: background .25s, color .25s; }
+.vistas button { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 11px; border-radius: 999px; font: 600 12px/1.25 var(--fuente); letter-spacing: .02em; color: var(--tenue); transition: background .25s, color .25s; }
 .vistas button:hover { color: var(--tinta); }
 .vistas button[aria-pressed="true"] { background: var(--tinta); color: #fff; }
 .vistas button:focus-visible { outline: 2px solid #FF6A1F; outline-offset: 2px; }
@@ -230,6 +230,19 @@ body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: va
   .molecula .et.tema { font-size: 9px; }
   .molecula .et.nucleo { max-width: 104px; padding: 1px 4px 2px; }
   .claro .molecula .et.eje { font-size: 7px; letter-spacing: .02em; }
+}
+
+/* nombres en la esfera */
+.esfera .et { transition: opacity .3s; }
+.esfera .et.tema { width: max-content; max-width: 150px; white-space: normal; font-size: 10.5px; line-height: 1.15; }
+.esfera .et .nu { display: inline; margin-right: 4px; font-weight: 700; }
+.esfera .et.nucleo { max-width: 118px; font-size: 12px; }
+.esfera .et.eje { font-size: 10.5px; letter-spacing: .1em; }
+@media (max-width: 760px) {
+  .vistas button span { display: none; }
+  .esfera .et.tema { font-size: 10px; } .esfera .et.tema span { display: none; } .esfera .et .nu { margin: 0; }
+  .esfera .et.nucleo { max-width: 78px; font-size: 8.5px; } .esfera .et.eje { font-size: 7.5px; letter-spacing: .04em; }
+  .claro body:has(.panel:not([hidden])) .esfera :is(.nucleo, .eje) { visibility: hidden; }
 }
 
 /* ---------- Cuarta gráfica: del núcleo problémico a los lineamientos ---------- */

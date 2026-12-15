@@ -81,7 +81,7 @@ window.NP_flujo = function ({ caja, nodos, temasDe, lineamientos, ejes, colEjes,
     const xE = 60, xD = mini ? 30 : movil ? 92 : conEjes ? Math.max(300, util * 0.25) : 168;
     const xV = mini ? W * 0.45 : movil ? 176 : conEjes ? util * 0.44 : nombres ? util * 0.38 : util * 0.46;
     const aL = mini ? 0 : movil ? 96 : Math.min(250, util * 0.22), xL = mini ? W - 30 : util - aL - 14;
-    const techoV = movil ? 164 : xV > 440 ? 48 : 184, techoL = movil ? 164 : 64, techoD = movil ? 164 : 200;
+    const techoV = movil ? 164 : xV > 530 ? 48 : 184, techoL = movil ? 164 : 64, techoD = movil ? 164 : 200;
     // variables: una fila cada una, con aire entre dimensiones
     const HUECO = 0.9, filas = vars.length + (dims.length - 1) * HUECO, paso = (H - abajo - techoV) / filas;
     let f = 0.5;
